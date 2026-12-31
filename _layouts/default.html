@@ -149,8 +149,12 @@ header.top{background:#0f1726;box-shadow:0 8px 28px rgba(0,0,0,.45)}
 .top-inner,.panel-wrap,main,footer,.detail-wrap{max-width:1440px}
 .brand-mark{background:#f59e0b;color:#111827}
 .brand p{color:#8fa1ba}
-.tab-btn{background:#1b2740;color:#cbd5e1;box-shadow:none}
+.tab-btn{background:#1b2740;color:#cbd5e1;box-shadow:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .tab-btn:hover{background:#24334f;color:#fff}
+.tab-btn:active{transform:translateY(1px)}
+.tab-btn:focus{outline:none}
+.tab-btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tab-btn::selection{background:transparent;color:inherit}
 .tab-btn[aria-selected="true"]{background:#f59e0b;color:#111827}
 .panel{background:transparent;box-shadow:none;padding:22px 6px}
 .panel .hint,.detail .sub{color:#8fa1ba}
@@ -408,15 +412,31 @@ document.querySelectorAll("#isi details").forEach(function(d,i){
 
 /* --- Tab --- */
 var tabs=[].slice.call(document.querySelectorAll(".tab-btn"));
-function activate(id,focus){
+function closeDetail(){
+  var wrap=document.getElementById("detail-wrap");
+  if(wrap)wrap.classList.remove("active");
+  var box=document.getElementById("detail");
+  if(box)box.innerHTML="";
+  if(window.__spy){window.__spy.disconnect();window.__spy=null;}
+  document.body.style.overflow="";
+  var pop=document.getElementById("term-pop");
+  if(pop){pop.classList.remove("open");pop.hidden=true;}
+}
+function activate(id,focus,scroll){
+  /* Klik tab wajib terasa bekerja walau detail resource sedang terbuka:
+     tutup detail, bersihkan hash #resource/..., lalu naik ke atas. */
+  closeDetail();
+  if(location.hash){try{history.pushState(null,"",location.pathname+location.search);}catch(e){location.hash="";}}
   tabs.forEach(function(t){
     var on=t.id==="tab-"+id;
     t.setAttribute("aria-selected",on?"true":"false");
     document.getElementById("panel-"+t.id.slice(4)).classList.toggle("active",on);
   });
-  if(focus){var inp=document.querySelector("#panel-"+id+" input");if(inp)inp.focus();}
+  if(window.getSelection)window.getSelection().removeAllRanges();
+  if(scroll!==false)window.scrollTo(0,0);
+  if(focus){var inp=document.querySelector("#panel-"+id+" input");if(inp)inp.focus({preventScroll:true});}
 }
-tabs.forEach(function(t){t.addEventListener("click",function(){activate(t.id.slice(4),false);});});
+tabs.forEach(function(t){t.addEventListener("click",function(){activate(t.id.slice(4),false,true);});});
 
 
 /* --- Pencarian fleksibel: EC2, vpc, EC2::vpc, AWS::EC2::VPC --- */
@@ -1052,7 +1072,7 @@ function routeDetail(){
   if(location.hash.indexOf("#resource/")===0){
     showDetail(decodeURIComponent(location.hash.slice(10)));
   }else{
-    document.getElementById("detail-wrap").classList.remove("active");
+    closeDetail();
   }
 }
 window.addEventListener("hashchange",routeDetail);
@@ -1073,8 +1093,7 @@ document.addEventListener("keydown",function(e){
       if(b){b.textContent="Perbesar";b.setAttribute("aria-expanded","false");}}
   }
   if(e.key==="/" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)){
-    e.preventDefault();activate("service",true);
-    document.getElementById("panel-service").scrollIntoView({behavior:"smooth"});
+    e.preventDefault();activate("service",true,true);
   }
 });
 })();
