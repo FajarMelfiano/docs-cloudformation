@@ -130,11 +130,11 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 44px;color:var(--muted);fon
 <div class="panel-wrap">
   <section class="panel active" id="panel-service" role="tabpanel" aria-labelledby="tab-service">
     <h2>Cari per service</h2>
-    <p class="hint">Ketik nama service, misalnya <strong>EC2</strong>, <strong>S3</strong>, <strong>Lambda</strong>, atau <strong>RDS</strong>. Klik &ldquo;Lihat resource&rdquo; untuk lompat ke daftar resource service itu di inventaris lengkap.</p>
+    <p class="hint">Ketik service atau resource: <strong>EC2</strong>, <strong>vpc</strong>, <strong>EC2::vpc</strong>, atau <strong>AWS::EC2::VPC</strong>. Hasil resource membuka detail internal di situs ini.</p>
     <div class="search-row">
       <label class="search-box">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b6b7c" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
-        <input id="service-input" type="search" placeholder="Cari service: EC2, S3, Lambda, DynamoDB&hellip;" autocomplete="off" aria-label="Cari service">
+        <input id="service-input" type="search" placeholder="Cari: EC2, vpc, EC2::vpc, AWS::EC2::VPC&hellip;" autocomplete="off" aria-label="Cari service">
       </label>
       <button class="clear-btn" id="service-clear" type="button">Bersihkan</button>
     </div>
@@ -150,7 +150,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 44px;color:var(--muted);fon
     <div class="search-row">
       <label class="search-box">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b6b7c" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
-        <input id="resource-input" type="search" placeholder="Cari resource: Bucket, VPC, AWS::Lambda::Function&hellip;" autocomplete="off" aria-label="Cari resource type">
+        <input id="resource-input" type="search" placeholder="Cari: vpc, ec2, EC2::vpc, AWS::EC2::VPC&hellip;" autocomplete="off" aria-label="Cari resource type">
       </label>
       <button class="clear-btn" id="resource-clear" type="button">Bersihkan</button>
     </div>
@@ -247,6 +247,47 @@ function activate(id,focus){
 }
 tabs.forEach(function(t){t.addEventListener("click",function(){activate(t.id.slice(4),false);});});
 
+
+/* --- Pencarian fleksibel: EC2, vpc, EC2::vpc, AWS::EC2::VPC --- */
+function queryParts(v){return (v||"").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);}
+function resourceScore(r,v){
+  var parts=queryParts(v); if(!parts.length)return 0;
+  var seg=r.type.split("::"),svc=seg[1].toLowerCase(),name=seg[2].toLowerCase(),full=norm(r.type),q=norm(v);
+  if(full===q)return 100;
+  if(parts.length>=2){
+    var a=parts[parts.length-2],b=parts[parts.length-1];
+    if(svc===a&&name===b)return 95;
+    if(svc.indexOf(a)>-1&&name.indexOf(b)>-1)return 80;
+    if(parts.every(function(x){return full.indexOf(x)>-1;}))return 60;
+    return 0;
+  }
+  var x=parts[0];
+  if(name===x)return 90;
+  if(svc===x)return 70;
+  if(name.indexOf(x)===0)return 65;
+  if(full.indexOf(x)>-1)return 50;
+  return 0;
+}
+function resourceHits(v){
+  var scored=resources.map(function(r){return{r:r,score:resourceScore(r,v)};})
+    .filter(function(x){return x.score>0;});
+  var exact=scored.filter(function(x){return x.score>=95;});
+  return (exact.length?exact:scored)
+    .sort(function(a,b){return b.score-a.score||a.r.type.localeCompare(b.r.type);})
+    .map(function(x){return x.r;});
+}
+function resourceCard(r){
+  return '<div class="result"><span class="name">'+esc(r.type)+'</span>'+
+    '<span class="meta">Resource &middot; Service '+esc(r.service)+'</span>'+
+    '<span class="actions"><a class="btn" href="#resource/'+encodeURIComponent(r.type)+'">Detail internal</a>'+
+    '<button class="btn alt" type="button" data-jump="'+r.idx+'">Di inventaris</button></span></div>';
+}
+function bindJumps(root){
+  root.querySelectorAll("[data-jump]").forEach(function(b){
+    b.addEventListener("click",function(){jumpToService(services[+b.getAttribute("data-jump")]);});
+  });
+}
+
 /* --- Lompat ke service di inventaris --- */
 function jumpToService(svc){
   svc.el.open=true;
@@ -262,25 +303,27 @@ var sInput=document.getElementById("service-input"),
     sCount=document.getElementById("service-count"),
     letter="";
 function renderServices(){
-  var q=norm(sInput.value);
+  var raw=sInput.value.trim(),parts=queryParts(raw);
+  var rHits=raw?resourceHits(raw):[];
   var hits=services.filter(function(s){
     var short=s.name.split("::").pop();
     if(letter && short.charAt(0).toUpperCase()!==letter)return false;
-    if(!q)return true;
-    return norm(s.name).indexOf(q)>-1;
+    if(!parts.length)return true;
+    var svc=norm(short);
+    var svcPart=parts.filter(function(x){return x!=="aws";})[0]||"";
+    return svc.indexOf(svcPart)>-1;
   });
-  sCount.innerHTML=hits.length+" service ditemukan <span>dari "+services.length+" service</span>";
-  if(!hits.length){sResults.innerHTML='<div class="empty">Tidak ada service yang cocok. Coba kata lain, misalnya EC2 atau S3.</div>';return;}
-  sResults.innerHTML=hits.map(function(s){
+  var shownR=rHits.slice(0,24);
+  sCount.innerHTML=(rHits.length?rHits.length+" resource &middot; ":"")+hits.length+" service ditemukan <span>dari "+resources.length+" resource / "+services.length+" service</span>";
+  if(!hits.length&&!rHits.length){sResults.innerHTML='<div class="empty">Tidak ada yang cocok. Coba EC2, vpc, EC2::vpc, atau AWS::EC2::VPC.</div>';return;}
+  sResults.innerHTML=shownR.map(resourceCard).join("")+hits.map(function(s){
     return '<div class="result"><span class="name">'+esc(s.name)+'</span>'+
-      '<span class="meta">'+s.count+' resource type</span>'+
+      '<span class="meta">Service &middot; '+s.count+' resource type</span>'+
       '<span class="actions"><button class="btn" type="button" data-jump="'+s.idx+'">Lihat resource</button>'+
       (s.official?'<a class="btn alt" href="'+esc(s.official)+'" target="_blank" rel="noopener">Resmi AWS</a>':'')+
       '</span></div>';
   }).join("");
-  sResults.querySelectorAll("[data-jump]").forEach(function(b){
-    b.addEventListener("click",function(){jumpToService(services[+b.getAttribute("data-jump")]);});
-  });
+  bindJumps(sResults);
 }
 sInput.addEventListener("input",renderServices);
 document.getElementById("service-clear").addEventListener("click",function(){
@@ -313,21 +356,14 @@ var rInput=document.getElementById("resource-input"),
     rCount=document.getElementById("resource-count"),
     LIMIT=120;
 function renderResources(){
-  var q=norm(rInput.value);
-  var hits=q?resources.filter(function(r){return norm(r.type).indexOf(q)>-1;}):resources;
+  var raw=rInput.value.trim();
+  var hits=raw?resourceHits(raw):resources;
   var shown=hits.slice(0,LIMIT);
   rCount.innerHTML=hits.length+" resource type ditemukan <span>dari "+resources.length+
     (hits.length>LIMIT?" &middot; menampilkan "+LIMIT+" pertama, persempit kata kunci":"")+"</span>";
-  if(!hits.length){rResults.innerHTML='<div class="empty">Tidak ada resource yang cocok. Coba Bucket, Instance, atau Function.</div>';return;}
-  rResults.innerHTML=shown.map(function(r){
-    return '<div class="result"><span class="name">'+esc(r.type)+'</span>'+
-      '<span class="meta">Service '+esc(r.service)+'</span>'+
-      '<span class="actions"><a class="btn" href="#resource/'+encodeURIComponent(r.type)+'">Detail internal</a>'+
-      '<button class="btn alt" type="button" data-jump="'+r.idx+'">Di inventaris</button></span></div>';
-  }).join("");
-  rResults.querySelectorAll("[data-jump]").forEach(function(b){
-    b.addEventListener("click",function(){jumpToService(services[+b.getAttribute("data-jump")]);});
-  });
+  if(!hits.length){rResults.innerHTML='<div class="empty">Tidak ada resource yang cocok. Coba vpc, ec2, EC2::vpc, atau AWS::EC2::VPC.</div>';return;}
+  rResults.innerHTML=shown.map(resourceCard).join("");
+  bindJumps(rResults);
 }
 rInput.addEventListener("input",renderResources);
 document.getElementById("resource-clear").addEventListener("click",function(){rInput.value="";renderResources();rInput.focus();});
@@ -371,14 +407,161 @@ function propRows(props){
       return '<tr><td><code>'+esc(n)+'</code><div>'+badges(p)+'</div></td><td><code>'+esc(p.t||"-")+'</code></td><td>'+esc(p.d||"")+extra+'</td></tr>';
     }).join("")+'</tbody></table></div>';
 }
-function yamlSkeleton(type,data){
-  var req=Object.keys(data.props).filter(function(n){return data.props[n].r&&!data.props[n].ro;});
-  var lines=["Resources:","  ContohResource:","    Type: "+type];
-  if(req.length){lines.push("    Properties:");
-    req.forEach(function(n){lines.push("      "+n+": # "+(data.props[n].t||"isi nilai"));});
+
+function yamlQuote(v){return JSON.stringify(String(v));}
+function kebab(s){return s.replace(/([a-z0-9])([A-Z])/g,"$1-$2").replace(/[^A-Za-z0-9]+/g,"-").toLowerCase();}
+function labelOf(p){
+  var x=p.r?"WAJIB":"OPSIONAL";
+  if(p.co)x+=" · create-only"; if(p.wo)x+=" · write-only";
+  return x;
+}
+function exampleString(name,p){
+  var n=name.toLowerCase(),t=p.t||"";
+  if(p.e&&p.e.length){
+    var pref=["Enabled","enabled","default","Default","Active","active","Available","true","True","Standard","STANDARD"];
+    for(var i=0;i<pref.length;i++)if(p.e.indexOf(pref[i])>-1)return pref[i];
+    return p.e[0];
   }
+  if(p.def&&!/^\d+$/.test(p.def)&&p.def!=="true"&&p.def!=="false")return p.def;
+  var ref=t.match(/AWS::([A-Za-z0-9]+)::([A-Za-z0-9]+)\.([A-Za-z0-9]+)/);
+  if(/arn/i.test(n)||/\.Arn\)/.test(t)){
+    var svc=ref?ref[1].toLowerCase():"ec2",kind=ref?kebab(ref[2]):"resource";
+    return "arn:aws:"+svc+":ap-southeast-3:123456789012:"+kind+"/contoh-"+kind;
+  }
+  if(ref&&/\.Id\)/.test(t)){
+    var ids={VPC:"vpc-0123456789abcdef0",Subnet:"subnet-0123456789abcdef0",SecurityGroup:"sg-0123456789abcdef0",Image:"ami-0123456789abcdef0",Instance:"i-0123456789abcdef0",RouteTable:"rtb-0123456789abcdef0",InternetGateway:"igw-0123456789abcdef0",NatGateway:"nat-0123456789abcdef0",NetworkAcl:"acl-0123456789abcdef0",KeyPair:"contoh-key-pair"};
+    return ids[ref[2]]||"contoh-"+kebab(ref[2])+"-id";
+  }
+  if(/cidr|ipv4-network|ipaddress|ip-address/.test(n+" "+t))return n.indexOf("ipv6")>-1?"2001:db8::/56":"10.0.0.0/16";
+  if(/date-time|timestamp|datetime|iso8601/.test(n+" "+t))return "2026-12-31T00:00:00Z";
+  if(/email/.test(n))return "admin@example.com";
+  if(/url|uri|endpoint/.test(n))return "https://example.com/contoh";
+  if(/domain|hostname|host/.test(n))return "example.com";
+  if(/bucket/.test(n))return "contoh-bucket-123456789012";
+  if(/password|secret/.test(n))return "GantiDenganPasswordKuat123!";
+  if(/username|user-name|masteruser/.test(n))return "admin_contoh";
+  if(/availabilityzone|zone/.test(n))return "ap-southeast-3a";
+  if(n==="region"||/region$/.test(n))return "ap-southeast-3";
+  if(/accountid/.test(n))return "123456789012";
+  if(/uuid|guid/.test(n+" "+t))return "123e4567-e89b-12d3-a456-426614174000";
+  if(/description|comment/.test(n))return "Contoh "+name+" untuk template CloudFormation";
+  if(/handler/.test(n))return "index.handler";
+  if(/runtime/.test(n))return "python3.13";
+  if(/engineversion/.test(n))return "16.4";
+  if(n==="engine")return "postgres";
+  if(/instancetype/.test(n))return "t3.micro";
+  if(/imageid|ami/.test(n))return "ami-0123456789abcdef0";
+  if(/keyname/.test(n))return "contoh-key-pair";
+  if(/version/.test(n))return "1.0.0";
+  if(/schedule|cron/.test(n))return "rate(1 day)";
+  if(/protocol/.test(n))return "tcp";
+  if(/policy|document|json/.test(n))return '{"Version":"2012-10-17","Statement":[]}';
+  if(n==="key")return "Nama";
+  if(n==="value")return "contoh-nilai";
+  if(/path|prefix/.test(n))return "contoh/"+kebab(name);
+  if(/name|identifier|id$/.test(n))return "contoh-"+kebab(name);
+  return "contoh-"+kebab(name);
+}
+function exampleNumber(name){
+  var n=name.toLowerCase();
+  if(/port/.test(n))return 443;
+  if(/memory/.test(n))return 512;
+  if(/cpu/.test(n))return 256;
+  if(/timeout/.test(n))return 30;
+  if(/retention|days|ttl/.test(n))return 7;
+  if(/netmask/.test(n))return 16;
+  if(/percent|percentage/.test(n))return 50;
+  if(/storage|size|capacity|volume/.test(n))return 20;
+  if(/iops/.test(n))return 3000;
+  if(/year/.test(n))return 2026;
+  if(/month/.test(n))return 12;
+  if(/count|replica|desired|min|max|quantity/.test(n))return 1;
+  return 1;
+}
+function sortedProps(props){
+  return Object.keys(props).filter(function(n){return !props[n].ro;})
+    .sort(function(a,b){return ((props[b].r?1:0)-(props[a].r?1:0))||a.localeCompare(b);});
+}
+function emitProps(lines,props,defs,indent,depth,seen){
+  sortedProps(props).forEach(function(n){emitProp(lines,n,props[n],defs,indent,depth,seen);});
+}
+function emitObject(lines,props,defs,indent,depth,seen){
+  if(!sortedProps(props).length){lines.push(indent+"{}");return;}
+  emitProps(lines,props,defs,indent,depth,seen);
+}
+function emitProp(lines,name,p,defs,indent,depth,seen){
+  var t=(p.t||"string").trim(),lab=" # "+labelOf(p);
+  var list=t.match(/^List<(.+)>$/);
+  if(list){
+    var inner=list[1].trim();
+    lines.push(indent+name+":"+lab);
+    if(defs[inner]&&depth<6&&seen.indexOf(inner)<0){
+      lines.push(indent+"  -");
+      emitProps(lines,defs[inner].p||{},defs,indent+"    ",depth+1,seen.concat(inner));
+    }else if(/tag/i.test(inner)){
+      lines.push(indent+"  - Key: "+yamlQuote("Nama"));
+      lines.push(indent+"    Value: "+yamlQuote("contoh-"+kebab(name)));
+    }else if(inner==="object"||/object/.test(inner)){
+      lines.push(indent+"  - Key: "+yamlQuote("contoh"));
+      lines.push(indent+"    Value: "+yamlQuote("contoh-nilai"));
+    }else{
+      var ip={t:inner,e:p.e,def:p.def};
+      var v=/integer|number/.test(inner)?exampleNumber(name):
+        /boolean/.test(inner)?true:exampleString(name,ip);
+      lines.push(indent+"  - "+(/^-?\d+(\.\d+)?$/.test(String(v))||v===true||v===false?v:yamlQuote(v)));
+    }
+    return;
+  }
+  if(defs[t]&&depth<6&&seen.indexOf(t)<0){
+    lines.push(indent+name+":"+lab);
+    emitObject(lines,defs[t].p||{},defs,indent+"  ",depth+1,seen.concat(t));
+    return;
+  }
+  if(/tagmap|tagsmap|map/i.test(t)||t==="object"||/object/.test(t)){
+    lines.push(indent+name+":"+lab);
+    lines.push(indent+"  ContohKunci: "+yamlQuote("contoh-nilai"));
+    return;
+  }
+  if(/^[A-Z][A-Za-z0-9]*$/.test(t)&&t!=="String"){
+    /* Tipe bersarang yang tidak ada di defs skema: tetap tampilkan bentuk objeknya. */
+    if(/tag/i.test(t)){
+      lines.push(indent+name+":"+lab);
+      lines.push(indent+"  - Key: "+yamlQuote("Nama"));
+      lines.push(indent+"    Value: "+yamlQuote("contoh"));
+    }else{
+      lines.push(indent+name+": {}"+lab+" · tipe "+t+", isi sesuai tabel properti");
+    }
+    return;
+  }
+  var val;
+  if(/boolean/.test(t))val=p.def?(p.def==="true"):/^(enable|allow|is|has|use)/i.test(name);
+  else if(/integer|number/.test(t))val=p.def&&/^-?\d+(\.\d+)?$/.test(p.def)?p.def:exampleNumber(name);
+  else val=yamlQuote(exampleString(name,p));
+  lines.push(indent+name+": "+val+lab);
+}
+function yamlFullTemplate(type,data){
+  var defs=data.defs||{},props=data.props||{};
+  var lines=[
+    "# Contoh lengkap "+type,
+    "# Semua properti yang bisa diisi ditampilkan: WAJIB dan OPSIONAL.",
+    "# Nilai di bawah contoh masuk akal; sesuaikan sebelum deploy. Properti opsional boleh dihapus.",
+    "AWSTemplateFormatVersion: \"2010-09-09\"",
+    "Description: "+yamlQuote("Contoh lengkap "+type),
+    "Resources:",
+    "  ContohResource:",
+    "    Type: "+type
+  ];
+  if(sortedProps(props).length){
+    lines.push("    Properties:");
+    emitProps(lines,props,defs,"      ",0,[]);
+  }else{
+    lines.push("    Properties: {}");
+  }
+  var ro=Object.keys(props).filter(function(n){return props[n].ro;});
+  if(ro.length)lines.push("    # Read-only, tidak bisa diisi di template: "+ro.join(", "));
   return lines.join("\n");
 }
+
 function showDetail(type){
   var wrap=document.getElementById("detail-wrap"),box=document.getElementById("detail");
   wrap.classList.add("active");
@@ -401,13 +584,18 @@ function showDetail(type){
       (d.desc?'<p>'+esc(d.desc)+'</p>':'')+
       '<p><a class="btn alt src-btn" href="'+esc(d.url)+'" target="_blank" rel="noopener">Sumber resmi AWS</a></p>'+
       '<h3>Properti</h3>'+propRows(d.props)+
-      '<h3>Contoh kerangka YAML</h3><pre><code>'+esc(yamlSkeleton(type,d))+'</code></pre>'+
+      '<h3>Contoh template YAML lengkap</h3><p class="sub">Semua properti wajib dan opsional ditampilkan berlabel, termasuk tipe bersarang. Nilai contoh wajib disesuaikan sebelum deploy; properti opsional boleh dihapus.</p><p><button class="btn" type="button" id="copy-template">Salin template</button></p><pre><code id="template-code">'+esc(yamlFullTemplate(type,d))+'</code></pre>'+
       (defNames.length?'<h3>Tipe bersarang ('+defNames.length+')</h3>'+defNames.map(function(n){
         var df=d.defs[n];
         return '<details><summary>'+esc(n)+'</summary>'+(df.d?'<p>'+esc(df.d)+'</p>':'')+propRows(df.p)+'</details>';
       }).join(""):'')+
       '<p class="sub">Data properti dari skema resource provider resmi AWS (cfn-lint 1.64.0, gabungan semua Region, 31 Desember 2026).</p>';
     document.getElementById("detail-back").addEventListener("click",function(){history.back();});
+    var cp=document.getElementById("copy-template");
+    if(cp)cp.addEventListener("click",function(){
+      var txt=document.getElementById("template-code").textContent;
+      if(navigator.clipboard)navigator.clipboard.writeText(txt).then(function(){cp.textContent="Tersalin";});
+    });
   }).catch(function(e){
     box.innerHTML+='<p class="sub">Gagal memuat data detail ('+esc(String(e))+'). Refresh halaman lalu coba lagi.</p>';
   });
