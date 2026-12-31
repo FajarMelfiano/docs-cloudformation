@@ -21,6 +21,23 @@ Bila ada perbedaan antara dokumen ini dan dokumentasi resmi AWS, yang berlaku
 adalah dokumentasi resmi AWS. Harga, kuota, dan ketersediaan resource berubah
 per Region dan waktu; selalu cek sebelum deploy.
 
+## Cara mencari per service / resource
+
+Di situsnya (<https://fajarmelfiano.github.io/docs-cloudformation/>) ada tab
+di bagian atas halaman:
+
+- **Cari Service** — ketik nama service (EC2, S3, Lambda, RDS, dan seterusnya),
+  saring per huruf awal, lalu klik "Lihat resource" untuk lompat ke daftar
+  resource service itu. Ada 323 service.
+- **Cari Resource** — ketik nama resource (Bucket, Instance, Function) atau
+  type lengkap (`AWS::EC2::VPC`). Ada 2.002 resource type, tiap hasil tertaut
+  ke halaman resmi propertinya.
+- **Panduan** — daftar semua bab di bawah ini.
+- **Contoh Template** — contoh hemat VPC, EC2, S3, Lambda, API Gateway, RDS.
+
+Di GitHub, inventaris lengkapnya ada di bagian 26 di bawah; gunakan
+Ctrl+F / Cmd+F untuk mencari nama service atau resource type.
+
 ## Daftar isi
 
 1. [Konsep inti](#1-konsep-inti)
