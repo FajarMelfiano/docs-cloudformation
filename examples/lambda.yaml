@@ -1,0 +1,80 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Lambda hemat: arsitektur arm64 (lebih murah per GB-detik), memori kecil,
+  kode inline ZipFile untuk contoh, log group dengan retensi pendek supaya
+  log tidak menumpuk dan ditagih selamanya. Deploy butuh
+  --capabilities CAPABILITY_IAM karena membuat IAM Role.
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  MemorySize:
+    Type: Number
+    Default: 128
+    MinValue: 128
+    MaxValue: 1024
+    Description: MB. Naikkan hanya bila terbukti kurang (cek durasi di CloudWatch).
+
+Resources:
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+      Tags:
+        - Key: Name
+          Value: !Sub '${Environment}-lambda-role'
+
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Environment}-halo'
+      RetentionInDays: 7
+
+  Function:
+    Type: AWS::Lambda::Function
+    DependsOn: LogGroup
+    Properties:
+      FunctionName: !Sub '${Environment}-halo'
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: index.handler
+      Role: !GetAtt ExecutionRole.Arn
+      MemorySize: !Ref MemorySize
+      Timeout: 10
+      Code:
+        ZipFile: |
+          import json
+
+          def handler(event, context):
+              nama = (event or {}).get("nama", "dunia")
+              return {
+                  "statusCode": 200,
+                  "headers": {"Content-Type": "application/json"},
+                  "body": json.dumps({"pesan": f"Halo, {nama}!"}),
+              }
+      Environment:
+        Variables:
+          ENVIRONMENT: !Ref Environment
+      Tags:
+        - Key: Name
+          Value: !Sub '${Environment}-halo'
+
+Outputs:
+  FunctionName:
+    Description: Nama fungsi
+    Value: !Ref Function
+  FunctionArn:
+    Description: ARN fungsi
+    Value: !GetAtt Function.Arn
+    Export:
+      Name: !Sub '${Environment}-HaloFunctionArn'

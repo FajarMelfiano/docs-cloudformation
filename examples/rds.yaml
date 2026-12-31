@@ -1,0 +1,102 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  RDS MySQL hemat untuk latihan: instance burstable terkecil, Single-AZ,
+  storage gp3 minimum, tidak publik, hanya menerima koneksi dari security
+  group aplikasi yang kamu sebutkan. PERINGATAN BIAYA: RDS ditagih per jam
+  selama menyala walau tidak dipakai; hapus stack selesai latihan.
+  Password master dikelola Secrets Manager (ManageMasterUserPassword):
+  tidak ada password di template/parameter, rotasi bisa diaktifkan.
+  Biayanya kecil (per secret per bulan); alternatif parameter NoEcho
+  tidak dianjurkan karena nilai tetap terlihat di riwayat stack.
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC tujuan.
+  PrivateSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Minimal 2 subnet privat di AZ berbeda (syarat DB subnet group).
+  AppSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Security group aplikasi yang boleh mengakses database.
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.micro
+    AllowedValues: [db.t4g.micro, db.t4g.small, db.t3.micro, db.t3.small]
+  MasterUsername:
+    Type: String
+    Default: admin
+    AllowedPattern: '[a-zA-Z][a-zA-Z0-9]{0,15}'
+  DeletionProtection:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: 'true untuk produksi; false memudahkan cleanup latihan.'
+
+Conditions:
+  LindungiHapus: !Equals [!Ref DeletionProtection, 'true']
+
+Resources:
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Akses MySQL hanya dari security group aplikasi
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !Ref AppSecurityGroupId
+          Description: MySQL dari aplikasi saja
+      Tags:
+        - Key: Name
+          Value: !Sub '${Environment}-rds-sg'
+
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subnet privat untuk RDS
+      SubnetIds: !Ref PrivateSubnetIds
+      Tags:
+        - Key: Name
+          Value: !Sub '${Environment}-rds-subnets'
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      DBInstanceIdentifier: !Sub '${Environment}-mysql'
+      Engine: mysql
+      EngineVersion: '8.0'
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: '20'
+      StorageType: gp3
+      StorageEncrypted: true
+      MasterUsername: !Ref MasterUsername
+      ManageMasterUserPassword: true
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups:
+        - !Ref DbSecurityGroup
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 1
+      DeletionProtection: !If [LindungiHapus, true, false]
+      Tags:
+        - Key: Name
+          Value: !Sub '${Environment}-mysql'
+
+Outputs:
+  Endpoint:
+    Description: Hostname endpoint database
+    Value: !GetAtt Database.Endpoint.Address
+  Port:
+    Description: Port database
+    Value: !GetAtt Database.Endpoint.Port
+  DbInstanceId:
+    Description: Identifier DB instance
+    Value: !Ref Database

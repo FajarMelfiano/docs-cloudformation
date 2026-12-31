@@ -1,0 +1,83 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Bucket S3 privat hemat: blokir semua akses publik, enkripsi SSE-S3,
+  versioning aktif, lifecycle memindahkan versi lama ke storage lebih
+  murah lalu menghapusnya, dan policy menolak koneksi non-TLS.
+  DeletionPolicy Retain: bucket TIDAK ikut terhapus saat stack dihapus,
+  supaya data tidak hilang karena salah klik; hapus manual bila yakin.
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  BucketSuffix:
+    Type: String
+    Default: data
+    AllowedPattern: '[a-z0-9][a-z0-9-]{1,30}[a-z0-9]'
+    Description: Akhiran nama bucket (nama bucket harus unik global).
+
+Resources:
+  Bucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub '${Environment}-${AWS::AccountId}-${AWS::Region}-${BucketSuffix}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+            BucketKeyEnabled: true
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: HematVersiLama
+            Status: Enabled
+            NoncurrentVersionTransitions:
+              - TransitionInDays: 30
+                StorageClass: STANDARD_IA
+              - TransitionInDays: 90
+                StorageClass: GLACIER
+            NoncurrentVersionExpirationInDays: 365
+          - Id: BersihkanMultipartGagal
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+      Tags:
+        - Key: Name
+          Value: !Sub '${Environment}-${BucketSuffix}'
+
+  BucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Bucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: TolakNonTls
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt Bucket.Arn
+              - !Sub '${Bucket.Arn}/*'
+            Condition:
+              Bool:
+                'aws:SecureTransport': 'false'
+
+Outputs:
+  BucketName:
+    Description: Nama bucket
+    Value: !Ref Bucket
+    Export:
+      Name: !Sub '${Environment}-BucketName'
+  BucketArn:
+    Description: ARN bucket
+    Value: !GetAtt Bucket.Arn

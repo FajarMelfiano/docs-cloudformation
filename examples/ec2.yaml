@@ -1,0 +1,98 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Satu EC2 hemat: instance burstable kecil, AMI Amazon Linux 2023 terbaru
+  diambil otomatis lewat parameter SSM publik AWS (tidak hardcode AMI ID
+  yang berbeda tiap Region), volume root gp3 kecil terenkripsi, IMDSv2
+  wajib, SSH hanya dari CIDR yang kamu isi. Ingat: instance yang menyala
+  ditagih per jam; hapus stack selesai latihan.
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t3.micro, t3.small, t4g.micro, t4g.small]
+    Description: t4g (ARM/Graviton) lebih murah, tetapi AMI harus ARM juga.
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: >-
+      Path SSM publik AWS untuk AMI AL2023 x86_64 terbaru. Untuk t4g ganti
+      akhiran menjadi arm64.
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC tujuan (mis. output VpcId dari examples/vpc.yaml).
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Subnet publik tujuan.
+  AllowedSshCidr:
+    Type: String
+    AllowedPattern: '(\d{1,3}\.){3}\d{1,3}/32'
+    ConstraintDescription: Isi IP publikmu sendiri dengan /32, mis. 203.0.113.10/32
+    Description: Satu-satunya CIDR yang boleh SSH. Jangan 0.0.0.0/0.
+  KeyPairName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Nama key pair yang sudah ada di Region ini.
+
+Resources:
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: SSH terbatas + HTTP untuk latihan
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref AllowedSshCidr
+          Description: SSH hanya dari IP pemilik
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: HTTP publik (hapus bila tidak perlu)
+      Tags:
+        - Key: Name
+          Value: !Sub '${Environment}-ec2-sg'
+
+  Instance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      ImageId: !Ref AmiId
+      KeyName: !Ref KeyPairName
+      SubnetId: !Ref SubnetId
+      SecurityGroupIds:
+        - !Ref SecurityGroup
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 8
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      UserData: !Base64 |
+        #!/bin/bash
+        dnf install -y httpd
+        systemctl enable --now httpd
+        echo "Halo dari CloudFormation" > /var/www/html/index.html
+      Tags:
+        - Key: Name
+          Value: !Sub '${Environment}-ec2'
+
+Outputs:
+  InstanceId:
+    Description: ID instance
+    Value: !Ref Instance
+  PublicIp:
+    Description: IP publik instance
+    Value: !GetAtt Instance.PublicIp
+  PublicDns:
+    Description: DNS publik instance
+    Value: !GetAtt Instance.PublicDnsName
