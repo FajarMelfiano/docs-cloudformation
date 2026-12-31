@@ -183,7 +183,7 @@ footer{color:#8fa1ba}
 .badge.req{background:#b91c1c;color:#fff}.badge.cond{background:#7c2d12;color:#fed7aa}
 .badge.opt{background:#14532d;color:#bbf7d0}.badge.ro{background:#24334f;color:#8fa1ba}
 .badge.co{background:#164e63;color:#a5f3fc}.badge.wo{background:#4c1d95;color:#ddd6fe}
-.detail-grid{grid-template-columns:minmax(0,1fr) 440px;gap:30px}
+.detail-grid{grid-template-columns:minmax(0,1fr) 520px;gap:30px}
 .detail-side{position:sticky;top:132px;max-height:calc(100vh - 148px);display:flex;flex-direction:column;gap:14px;min-width:0}
 .onpage{position:static;background:#0f1726;box-shadow:none;padding:14px 16px}
 .onpage h3{color:#fff;font-size:15px;letter-spacing:.04em;text-transform:uppercase}
@@ -191,15 +191,56 @@ footer{color:#8fa1ba}
 .onpage button{width:auto;background:#1b2740;color:#cbd5e1;padding:8px 13px;border-radius:999px}
 .onpage button:hover{background:#24334f;color:#fff}
 .onpage button.on{background:#fff;color:#111827}
-.code-panel{background:#070d17;border-radius:18px;padding:18px;overflow:auto;flex:1;min-height:220px}
-.code-panel h3{margin:0 0 4px;color:#fff;font-size:17px}
-.code-panel .sub{margin:0 0 10px}
-.code-panel pre{background:transparent;padding:0;margin:0;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
-.code-panel .copy-btn{width:100%;margin:12px 0}
+.code-panel{background:#070d17;border-radius:18px;padding:16px 14px;overflow:hidden;flex:1;min-height:220px;display:flex;flex-direction:column}
+.code-panel h3{margin:0;color:#fff;font-size:17px}
+.code-panel .sub{margin:2px 0 10px;font-size:13px}
+.tpl-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.tpl-actions{display:flex;gap:6px;flex:none;align-items:center}
+.tpl-actions button{background:#1b2740;color:#e2e8f0;border:0;border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700;cursor:pointer}
+.tpl-actions button:hover{background:#f59e0b;color:#111827}
+.tpl-status{font-size:12px;color:#4ade80;font-weight:700;min-width:52px;text-align:right}
+.tpl-legend{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 10px}
+.tpl-legend button{border:0;border-radius:999px;padding:4px 10px 4px 8px;font-size:11.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.tpl-legend i{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.lg-req{background:rgba(249,115,22,.18);color:#fdba74}.lg-req i{background:#f97316}
+.lg-opt{background:rgba(100,140,190,.18);color:#a8c4e4}.lg-opt i{background:#648cbe}
+.lg-cond{background:rgba(234,179,8,.16);color:#fde047}.lg-cond i{background:#eab308}
+.lg-co{background:rgba(168,85,247,.18);color:#d8b4fe}.lg-co i{background:#a855f7}
+.lg-wo{background:rgba(236,72,153,.18);color:#f9a8d4}.lg-wo i{background:#ec4899}
+.lg-ro{background:rgba(148,163,184,.16);color:#b6c2d2}.lg-ro i{background:#94a3b8}
+.tpl-scroll{overflow:auto;flex:1;min-height:0;border-radius:12px;background:#050a12;scrollbar-width:thin;scrollbar-color:#334155 transparent}
+.tpl-scroll::-webkit-scrollbar{width:8px;height:8px}.tpl-scroll::-webkit-scrollbar-thumb{background:#334155;border-radius:99px}
+.tpl-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.75;padding:10px 0;min-width:max-content}
+.tpl-line{display:flex;align-items:baseline;padding-right:18px;padding-left:14px}
+.tpl-line:hover{filter:brightness(1.35)}
+.tpl-ln{position:sticky;left:14px;flex:none;width:44px;text-align:right;padding-right:12px;color:#475569;background:#050a12;user-select:none;font-size:11.5px}
+.tpl-src{white-space:pre;color:#c9d8ec}
+.st-req{background:rgba(249,115,22,.10);box-shadow:inset 4px 0 0 #f97316}
+.st-opt{background:rgba(100,140,190,.08);box-shadow:inset 4px 0 0 #648cbe}
+.st-cond{background:rgba(234,179,8,.10);box-shadow:inset 4px 0 0 #eab308}
+.st-ro{background:rgba(148,163,184,.08);box-shadow:inset 4px 0 0 #94a3b8}
+.st-req.mod-co{box-shadow:inset 4px 0 0 #f97316,inset 8px 0 0 #a855f7}
+.st-opt.mod-co{box-shadow:inset 4px 0 0 #648cbe,inset 8px 0 0 #a855f7}
+.st-cond.mod-co{box-shadow:inset 4px 0 0 #eab308,inset 8px 0 0 #a855f7}
+.st-req.mod-wo{box-shadow:inset 4px 0 0 #f97316,inset 8px 0 0 #ec4899}
+.st-opt.mod-wo{box-shadow:inset 4px 0 0 #648cbe,inset 8px 0 0 #ec4899}
+.st-cond.mod-wo{box-shadow:inset 4px 0 0 #eab308,inset 8px 0 0 #ec4899}
+.st-req.mod-co.mod-wo{box-shadow:inset 4px 0 0 #f97316,inset 8px 0 0 #a855f7,inset 12px 0 0 #ec4899}
+.st-opt.mod-co.mod-wo{box-shadow:inset 4px 0 0 #648cbe,inset 8px 0 0 #a855f7,inset 12px 0 0 #ec4899}
+.st-cond.mod-co.mod-wo{box-shadow:inset 4px 0 0 #eab308,inset 8px 0 0 #a855f7,inset 12px 0 0 #ec4899}
+.yk{color:#7dd3fc;font-weight:600}.ys{color:#86efac}.yn{color:#c4b5fd}.yb{color:#f0abfc}
+.yc{color:#64748b;font-style:italic}
+.yc-req{color:#fb923c;font-style:normal;font-weight:800}
+.yc-opt{color:#8fb3dd;font-style:normal;font-weight:700}
+.yc-cond{color:#facc15;font-style:normal;font-weight:800}
+.yc-co{color:#c084fc;font-weight:800}.yc-wo{color:#f472b6;font-weight:800}
+.code-panel.tpl-full{position:fixed;inset:14px;z-index:300;box-shadow:0 30px 80px rgba(0,0,0,.65)}
+.code-panel.tpl-full .tpl-code{font-size:14.5px}
+@media(max-width:1280px){.detail-grid{grid-template-columns:minmax(0,1fr) 450px}}
 .legend div,.attrs div{background:transparent;box-shadow:none;padding:10px 0}
 .legend p,.attrs p{color:#8fa1ba}
 .term{color:#fbbf24}
-#term-pop{background:#fff;color:#111827}
+#term-pop{background:#fff;color:#111827;z-index:400}
 #term-pop h4{color:#b45309}
 #term-pop .term-ex{color:#475569}
 #term-pop code{background:#fef3c7;color:#92400e}
@@ -211,7 +252,12 @@ footer{color:#8fa1ba}
  .detail-side{display:contents}
  .onpage{grid-area:onpage;position:sticky;top:196px;z-index:40;background:#0f1726}
  .detail-main{grid-area:main}
- .code-panel{grid-area:code;overflow:visible}
+ .code-panel{grid-area:code;overflow:hidden}
+ .tpl-scroll{max-height:70vh}
+ .code-panel.tpl-full{inset:8px}
+ .tpl-head{flex-wrap:wrap}
+ .tpl-status{display:none}
+ .tpl-code{font-size:12.5px}
  .detail h2{font-size:30px}
 }
 @media(max-width:640px){
@@ -850,6 +896,65 @@ function yamlFullTemplate(type,data){
   return lines.join("\n");
 }
 
+/* Panel template: blok warna per status properti. Baris bersarang mewarisi
+   status blok induknya sampai indentasi kembali sejajar/lebih dangkal. */
+function tplStatusOf(line){
+  if(/WAJIB BERSYARAT/.test(line))return "cond";
+  if(/# WAJIB/.test(line))return "req";
+  if(/# OPSIONAL/.test(line))return "opt";
+  if(/Read-only, tidak bisa diisi/.test(line))return "ro";
+  return null;
+}
+function highlightYaml(line){
+  var hash=line.indexOf(" # ");
+  var code=hash>=0?line.slice(0,hash):line, comment=hash>=0?line.slice(hash+1):"";
+  if(/^\s*#/.test(line)){code="";comment=line.trim();}
+  var h=esc(code)
+    .replace(/^(\s*-?\s*)([A-Za-z0-9_]+)(:)/,"$1<span class=\"yk\">$2</span>$3")
+    .replace(/(&quot;[^&]*?&quot;)/g,"<span class=\"ys\">$1</span>")
+    .replace(/(:\s+)(-?\d+(?:\.\d+)?)(\s*)$/,"$1<span class=\"yn\">$2</span>$3")
+    .replace(/(:\s+)(true|false)(\s*)$/,"$1<span class=\"yb\">$2</span>$3");
+  if(comment){
+    var c=esc(comment)
+      .replace(/WAJIB BERSYARAT \(Conditional\)/,"<span class=\"yc-cond\">WAJIB BERSYARAT</span>")
+      .replace(/WAJIB \(Required\)/,"<span class=\"yc-req\">WAJIB</span>")
+      .replace(/OPSIONAL \(Optional\)/,"<span class=\"yc-opt\">OPSIONAL</span>")
+      .replace(/create-only/g,"<span class=\"yc-co\">create-only</span>")
+      .replace(/write-only/g,"<span class=\"yc-wo\">write-only</span>");
+    h+=(code?"  ":(/^\s*/.exec(line)[0]))+"<span class=\"yc\">"+c+"</span>";
+  }
+  return h||" ";
+}
+function templateHtml(text){
+  var stack=[]; /* {indent,status,co,wo} blok properti aktif */
+  return text.split("\n").map(function(line,i){
+    var indent=(/^\s*/.exec(line)[0]).length;
+    var own=tplStatusOf(line);
+    while(stack.length&&indent<=stack[stack.length-1].indent&&own)stack.pop();
+    while(stack.length&&indent<stack[stack.length-1].indent)stack.pop();
+    var cur=null;
+    if(own){
+      cur={indent:indent,status:own,co:/create-only/.test(line),wo:/write-only/.test(line)};
+      if(own!=="ro")stack.push(cur);
+    }else if(stack.length&&indent>stack[stack.length-1].indent){
+      cur=stack[stack.length-1];
+    }
+    var cls="tpl-line"+(cur?" st-"+cur.status+(cur.co?" mod-co":"")+(cur.wo?" mod-wo":""):"");
+    return '<div class="'+cls+'"><span class="tpl-ln">'+(i+1)+'</span><span class="tpl-src">'+highlightYaml(line)+'</span></div>';
+  }).join("");
+}
+function tplLegendHtml(){
+  function chip(key,cls,label){return '<button type="button" class="'+cls+'" data-term="'+key+'" aria-haspopup="dialog" title="Ketuk atau arahkan untuk penjelasan"><i></i>'+label+'</button>';}
+  return '<div class="tpl-legend" aria-label="Legenda warna template">'+
+    chip("required","lg-req","WAJIB")+
+    chip("optional","lg-opt","OPSIONAL")+
+    chip("conditional","lg-cond","WAJIB BERSYARAT")+
+    chip("create-only","lg-co","create-only")+
+    chip("write-only","lg-wo","write-only")+
+    chip("read-only","lg-ro","read-only")+
+    '</div>';
+}
+
 function showDetail(type){
   var wrap=document.getElementById("detail-wrap"),box=document.getElementById("detail");
   wrap.classList.add("active");
@@ -893,7 +998,7 @@ function showDetail(type){
       '<button type="button" data-goto="detail-examples">Examples</button>'+
       '<button type="button" data-goto="detail-seealso">See also</button>'+
       '</nav></aside>'+
-      '<aside class="code-panel" aria-label="Panel template"><h3>Template lengkap</h3><p class="sub">Semua properti wajib + opsional berlabel. Selalu terlihat sambil membaca properti.</p><button class="btn copy-btn" type="button" id="copy-template">Salin template</button><pre><code id="template-code">'+esc(yamlFullTemplate(type,d))+'</code></pre></aside>'+
+      '<aside class="code-panel" id="code-panel" aria-label="Panel template"><div class="tpl-head"><div><h3>Template lengkap</h3><p class="sub">Warna blok = status properti. Hover/ketuk legenda untuk penjelasan.</p></div><div class="tpl-actions"><span class="tpl-status" id="tpl-status" aria-live="polite"></span><button type="button" id="copy-template">Salin</button><button type="button" id="expand-template" aria-expanded="false">Perbesar</button></div></div>'+tplLegendHtml()+'<div class="tpl-scroll"><div class="tpl-code" id="template-code">'+templateHtml(yamlFullTemplate(type,d))+'</div></div></aside>'+
       '</div></div>';
     box.querySelectorAll("[data-goto]").forEach(function(b){
       b.addEventListener("click",function(){
@@ -925,8 +1030,19 @@ function showDetail(type){
     }
     var cp=document.getElementById("copy-template");
     if(cp)cp.addEventListener("click",function(){
-      var txt=document.getElementById("template-code").textContent;
-      if(navigator.clipboard)navigator.clipboard.writeText(txt).then(function(){cp.textContent="Tersalin";});
+      var txt=yamlFullTemplate(type,d),st=document.getElementById("tpl-status");
+      function done(){if(st){st.textContent="Tersalin";setTimeout(function(){st.textContent="";},1800);}}
+      if(navigator.clipboard)navigator.clipboard.writeText(txt).then(done);
+    });
+    var ex=document.getElementById("expand-template"),panel=document.getElementById("code-panel");
+    if(ex&&panel)ex.addEventListener("click",function(){
+      var full=!panel.classList.contains("tpl-full");
+      if(full){panel.__home=panel.parentNode;panel.__next=panel.nextSibling;document.body.appendChild(panel);}
+      else if(panel.__home){panel.__home.insertBefore(panel,panel.__next||null);}
+      panel.classList.toggle("tpl-full",full);
+      ex.textContent=full?"Perkecil":"Perbesar";
+      ex.setAttribute("aria-expanded",full?"true":"false");
+      document.body.style.overflow=full?"hidden":"";
     });
   }).catch(function(e){
     box.innerHTML+='<p class="sub">Gagal memuat data detail ('+esc(String(e))+'). Refresh halaman lalu coba lagi.</p>';
@@ -949,6 +1065,13 @@ if(location.hash.indexOf("#service-")===0){
 }
 document.getElementById("to-top").addEventListener("click",function(){window.scrollTo({top:0,behavior:"smooth"});});
 document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"){
+    var p=document.querySelector(".code-panel.tpl-full");
+    if(p){p.classList.remove("tpl-full");document.body.style.overflow="";
+      if(p.__home)p.__home.insertBefore(p,p.__next||null);
+      var b=document.getElementById("expand-template");
+      if(b){b.textContent="Perbesar";b.setAttribute("aria-expanded","false");}}
+  }
   if(e.key==="/" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)){
     e.preventDefault();activate("service",true);
     document.getElementById("panel-service").scrollIntoView({behavior:"smooth"});
