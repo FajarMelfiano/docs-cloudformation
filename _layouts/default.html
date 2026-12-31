@@ -18,7 +18,7 @@ header.top{position:sticky;top:0;z-index:50;background:var(--navy);color:#fff;bo
 .brand p{margin:2px 0 0;color:#c7d3e0;font-size:13px}
 nav.tabs{display:flex;gap:8px;margin-top:14px;overflow-x:auto;padding-bottom:12px;scrollbar-width:none}
 nav.tabs::-webkit-scrollbar{display:none}
-.tab-btn{border:0;cursor:pointer;white-space:nowrap;background:var(--navy2);color:#dbe6f2;font:inherit;font-weight:700;font-size:15px;padding:11px 18px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.tab-btn{display:inline-block;text-decoration:none;border:0;cursor:pointer;white-space:nowrap;background:var(--navy2);color:#dbe6f2;font:inherit;font-weight:700;font-size:15px;padding:11px 18px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.25)}
 .tab-btn:hover{background:#22395c;color:#fff}
 .tab-btn[aria-selected="true"]{background:var(--orange);color:#161616}
 .tab-btn .n{font-weight:800;opacity:.75;font-size:13px}
@@ -282,17 +282,49 @@ footer{color:#8fa1ba}
       <span class="brand-mark">AWS</span>
       <div>
         <h1>Dokumentasi AWS CloudFormation</h1>
-        <p>Bahasa Indonesia &middot; 323 service &middot; 2.002 resource type resmi</p>
+        <p>Bahasa Indonesia &middot; 323 service &middot; 2.002 resource type resmi &middot; tab-v2</p>
       </div>
     </div>
     <nav class="tabs" role="tablist" aria-label="Navigasi dokumentasi">
-      <button class="tab-btn" role="tab" id="tab-service" aria-controls="panel-service" aria-selected="true">Cari Service <span class="n">323</span></button>
-      <button class="tab-btn" role="tab" id="tab-resource" aria-controls="panel-resource" aria-selected="false">Cari Resource <span class="n">2.002</span></button>
-      <button class="tab-btn" role="tab" id="tab-panduan" aria-controls="panel-panduan" aria-selected="false">Panduan</button>
-      <button class="tab-btn" role="tab" id="tab-contoh" aria-controls="panel-contoh" aria-selected="false">Contoh Template</button>
+      <a class="tab-btn" href="?tab=service&amp;v=20261231tab2" role="tab" id="tab-service" aria-controls="panel-service" aria-selected="true">Cari Service <span class="n">323</span></a>
+      <a class="tab-btn" href="?tab=resource&amp;v=20261231tab2" role="tab" id="tab-resource" aria-controls="panel-resource" aria-selected="false">Cari Resource <span class="n">2.002</span></a>
+      <a class="tab-btn" href="?tab=panduan&amp;v=20261231tab2" role="tab" id="tab-panduan" aria-controls="panel-panduan" aria-selected="false">Panduan</a>
+      <a class="tab-btn" href="?tab=contoh&amp;v=20261231tab2" role="tab" id="tab-contoh" aria-controls="panel-contoh" aria-selected="false">Contoh Template</a>
     </nav>
   </div>
 </header>
+<script>
+/* Tab handler mandiri: dipasang sebelum isi besar dan script utama.
+   Bila script utama gagal, tab tetap bekerja; bila JS mati, href ?tab= tetap memuat panel benar. */
+(function(){
+  function go(id){
+    var wrap=document.getElementById("detail-wrap"),box=document.getElementById("detail");
+    if(wrap)wrap.classList.remove("active"); if(box)box.innerHTML="";
+    if(window.__spy){try{window.__spy.disconnect()}catch(e){} window.__spy=null;}
+    document.body.style.overflow="";
+    var pop=document.getElementById("term-pop"); if(pop){pop.classList.remove("open");pop.hidden=true;}
+    ["service","resource","panduan","contoh"].forEach(function(x){
+      var t=document.getElementById("tab-"+x),p=document.getElementById("panel-"+x);
+      if(t)t.setAttribute("aria-selected",x===id?"true":"false");
+      if(p)p.classList.toggle("active",x===id);
+    });
+    if(window.getSelection)window.getSelection().removeAllRanges();
+    window.scrollTo(0,0);
+  }
+  window.__activateTab=go;
+  document.querySelectorAll(".tab-btn").forEach(function(t){
+    t.addEventListener("click",function(e){
+      e.preventDefault(); e.stopImmediatePropagation();
+      var id=t.id.slice(4); go(id);
+      try{history.pushState(null,"","?tab="+id+"&v=20261231tab2");}catch(err){}
+    });
+  });
+  document.addEventListener("DOMContentLoaded",function(){
+    var m=location.search.match(/[?&]tab=(service|resource|panduan|contoh)/);
+    if(m&&location.hash.indexOf("#resource/")!==0)go(m[1]);
+  });
+})();
+</script>
 
 <div class="detail-wrap" id="detail-wrap">
   <section class="detail" id="detail" aria-live="polite"></section>
@@ -436,7 +468,7 @@ function activate(id,focus,scroll){
   if(scroll!==false)window.scrollTo(0,0);
   if(focus){var inp=document.querySelector("#panel-"+id+" input");if(inp)inp.focus({preventScroll:true});}
 }
-tabs.forEach(function(t){t.addEventListener("click",function(){activate(t.id.slice(4),false,true);});});
+/* klik tab ditangani handler mandiri di header */
 
 
 /* --- Pencarian fleksibel: EC2, vpc, EC2::vpc, AWS::EC2::VPC --- */
