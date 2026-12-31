@@ -30,8 +30,12 @@ di bagian atas halaman:
   saring per huruf awal, lalu klik "Lihat resource" untuk lompat ke daftar
   resource service itu. Ada 323 service.
 - **Cari Resource** — ketik nama resource (Bucket, Instance, Function) atau
-  type lengkap (`AWS::EC2::VPC`). Ada 2.002 resource type, tiap hasil tertaut
-  ke halaman resmi propertinya.
+  type lengkap (`AWS::EC2::VPC`). Ada 2.002 resource type; klik hasil atau
+  nama resource di inventaris untuk membuka **detail internal** di situs ini:
+  deskripsi, tabel properti (tipe, wajib/read-only/create-only, nilai yang
+  diizinkan), contoh kerangka YAML, dan tipe bersarang, semuanya dari skema
+  resource provider resmi AWS. Tautan ke docs AWS hanya tombol kecil
+  "Sumber resmi AWS" di halaman detail itu.
 - **Panduan** — daftar semua bab di bawah ini.
 - **Contoh Template** — contoh hemat VPC, EC2, S3, Lambda, API Gateway, RDS.
 

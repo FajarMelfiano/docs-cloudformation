@@ -1,0 +1,1 @@
+{"AWS::SDB::Domain":{"svc":"AWS::SDB","desc":"Resource Type definition for AWS::SDB::Domain","props":{"Description":{"t":"string","d":"Information about the SimpleDB domain."},"Id":{"t":"string","ro":1,"d":"The name of the domain to create."}},"defs":{},"regions":45,"url":"https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sdb-domain.html"}}
