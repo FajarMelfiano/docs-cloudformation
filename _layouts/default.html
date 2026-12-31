@@ -119,6 +119,10 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 44px;color:var(--muted);fon
   </div>
 </header>
 
+<div class="detail-wrap" id="detail-wrap">
+  <section class="detail" id="detail" aria-live="polite"></section>
+</div>
+
 <div class="panel-wrap">
   <section class="panel active" id="panel-service" role="tabpanel" aria-labelledby="tab-service">
     <h2>Cari per service</h2>
@@ -170,10 +174,6 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 44px;color:var(--muted);fon
     </div>
     <p class="count"><a href="#24-contoh-template-hemat-di-repo-ini">Baca bab 24: penjelasan contoh dan cara deploy &rarr;</a></p>
   </section>
-</div>
-
-<div class="detail-wrap" id="detail-wrap">
-  <section class="detail" id="detail" aria-live="polite"></section>
 </div>
 
 <main>
@@ -379,7 +379,7 @@ function showDetail(type){
   wrap.classList.add("active");
   box.innerHTML='<button class="btn alt" type="button" id="detail-back">&larr; Kembali</button><h2>'+esc(type)+'</h2><p class="sub">Memuat detail dari skema resmi&hellip;</p>';
   document.getElementById("detail-back").addEventListener("click",function(){history.back();});
-  wrap.scrollIntoView({behavior:"smooth",block:"start"});
+  wrap.scrollIntoView({block:"start"});window.scrollTo(0,wrap.offsetTop-8);
   var file=svcFile(type);
   var load=svcCache[file]||(svcCache[file]=fetch(file).then(function(r){
     if(!r.ok)throw new Error(r.status);return r.json();
