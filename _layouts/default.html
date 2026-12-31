@@ -77,7 +77,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 44px;color:var(--muted);fon
 .detail .sub{color:var(--muted);margin:0 0 14px}
 .badge{display:inline-block;background:var(--soft);border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:800;margin:2px 4px 2px 0}
 .badge.req{background:#ffe1b3}.badge.ro{background:#e3eaf1;color:var(--muted)}.badge.co{background:#d9f2e4}
-.detail table{width:100%;border-collapse:collapse;font-size:14.5px;display:block;overflow-x:auto}
+.detail .tbl{overflow-x:auto}.detail table{width:100%;min-width:600px;border-collapse:collapse;font-size:14.5px}
 .detail th,.detail td{padding:9px 12px;text-align:left;vertical-align:top;box-shadow:inset 0 -1px 0 #e3eaf1}
 .detail th{background:var(--soft)}
 .detail code{background:var(--soft);border-radius:6px;padding:1px 6px;word-break:break-word}
@@ -188,7 +188,8 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 44px;color:var(--muted);fon
 (function(){
 "use strict";
 var norm=function(s){return (s||"").toLowerCase().replace(/[^a-z0-9]/g,"");};
-var esc=function(s){return s.replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});};
+var cleanMd=function(s){return (s||"").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").replace(/``/g,"`");};
+var esc=function(s){return cleanMd(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});};
 
 /* --- Indeks dari inventaris di isi halaman (details per service) --- */
 var services=[],resources=[];
@@ -357,14 +358,14 @@ function badges(p){
 function propRows(props){
   var names=Object.keys(props);
   if(!names.length)return '<p class="sub">Skema resmi tidak mencantumkan properti.</p>';
-  return '<table><thead><tr><th>Properti</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody>'+
+  return '<div class="tbl"><table><thead><tr><th>Properti</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody>'+
     names.map(function(n){
       var p=props[n],extra="";
       if(p.e)extra+='<div>Nilai yang diizinkan: '+p.e.map(function(x){return '<code>'+esc(x)+'</code>';}).join(" ")+'</div>';
       if(p.def)extra+='<div>Default: <code>'+esc(p.def)+'</code></div>';
       if(p.pat)extra+='<div>Pola: <code>'+esc(p.pat)+'</code></div>';
       return '<tr><td><code>'+esc(n)+'</code><div>'+badges(p)+'</div></td><td><code>'+esc(p.t||"-")+'</code></td><td>'+esc(p.d||"")+extra+'</td></tr>';
-    }).join("")+'</tbody></table>';
+    }).join("")+'</tbody></table></div>';
 }
 function yamlSkeleton(type,data){
   var req=Object.keys(data.props).filter(function(n){return data.props[n].r&&!data.props[n].ro;});
@@ -379,7 +380,7 @@ function showDetail(type){
   wrap.classList.add("active");
   box.innerHTML='<button class="btn alt" type="button" id="detail-back">&larr; Kembali</button><h2>'+esc(type)+'</h2><p class="sub">Memuat detail dari skema resmi&hellip;</p>';
   document.getElementById("detail-back").addEventListener("click",function(){history.back();});
-  wrap.scrollIntoView({block:"start"});window.scrollTo(0,wrap.offsetTop-8);
+  window.scrollTo(0,Math.max(0,wrap.offsetTop-230));
   var file=svcFile(type);
   var load=svcCache[file]||(svcCache[file]=fetch(file).then(function(r){
     if(!r.ok)throw new Error(r.status);return r.json();
