@@ -84,11 +84,11 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 44px;color:var(--muted);fon
 .onpage button{display:block;width:100%;text-align:left;border:0;background:transparent;cursor:pointer;font:inherit;font-weight:700;color:var(--muted);padding:8px 10px;border-radius:10px}
 .onpage button:hover{background:#fff1de;color:var(--ink)}
 .onpage button.on{background:var(--navy);color:#fff}
-.detail section{scroll-margin-top:160px}
-.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
+.detail section{scroll-margin-top:12px}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;margin:14px 0}
 .legend div{background:#f8fafc;border-radius:14px;padding:14px 16px;box-shadow:0 2px 8px rgba(23,32,43,.06)}
 .legend p{margin:6px 0 0;color:var(--muted);font-size:14.5px}
-.seealso{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.seealso{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:10px}
 .seealso a{display:block;background:#f8fafc;border-radius:14px;padding:13px 16px;text-decoration:none;font-weight:800;box-shadow:0 3px 10px rgba(23,32,43,.07);word-break:break-word}
 .seealso a:hover{background:#fff1de}
 .detail .tbl{overflow-x:auto}.detail table{width:100%;min-width:600px;border-collapse:collapse;font-size:14.5px}
@@ -100,20 +100,39 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 44px;color:var(--muted);fon
 .detail details{background:#f8fafc;border-radius:14px;padding:12px 18px;margin:10px 0}
 .detail summary{cursor:pointer;font-weight:800}
 .src-btn{font-size:13px;padding:7px 13px}
+button.badge{border:0;cursor:pointer;font:inherit;font-size:12.5px}
+.term{border:0;background:transparent;cursor:pointer;font:inherit;font-weight:800;color:#0b5cad;padding:0 1px;text-decoration:underline dotted 2px;text-underline-offset:3px}
+.term:hover,.term:focus-visible{color:var(--orange2);outline:2px solid var(--orange);outline-offset:2px;border-radius:4px}
+button.badge:hover,button.badge:focus-visible{filter:brightness(1.12);outline:2px solid var(--orange);outline-offset:2px}
+.term-hint{color:var(--muted);font-size:14px;margin:8px 0 0}
+#term-pop{position:fixed;z-index:90;max-width:min(360px,calc(100vw - 24px));background:var(--navy);color:#eef4fa;border-radius:16px;padding:16px 18px;box-shadow:0 18px 44px rgba(0,0,0,.4);display:none}
+#term-pop.open{display:block}
+#term-pop h4{margin:0 34px 6px 0;font-size:16px;color:var(--orange)}
+#term-pop p{margin:0;font-size:14.5px;line-height:1.6}
+#term-pop .term-ex{display:block;margin-top:8px;color:#c7d3e0}
+#term-pop code{background:#22395c;color:#fff;border-radius:5px;padding:1px 5px}
+#term-close{position:absolute;top:8px;right:8px;border:0;cursor:pointer;background:#22395c;color:#fff;font:inherit;font-weight:900;width:30px;height:30px;border-radius:50%}
+.attrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin:14px 0}
+.attrs div{background:#f8fafc;border-radius:14px;padding:14px 16px;box-shadow:0 2px 8px rgba(23,32,43,.06)}
+.attrs p{margin:6px 0 0;color:var(--muted);font-size:14.5px}
 .to-top{position:fixed;right:16px;bottom:16px;z-index:60;border:0;cursor:pointer;background:var(--orange);color:#161616;font:inherit;font-weight:900;padding:13px 18px;border-radius:999px;box-shadow:0 10px 26px rgba(0,0,0,.3)}
 @media(max-width:640px){
- html{scroll-padding-top:225px}
+ html{scroll-padding-top:355px}
  .brand h1{font-size:17px}.brand p{font-size:12px}
  nav.tabs{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
  .tab-btn{font-size:14px;padding:11px 8px;text-align:center}
  .panel{padding:18px}.panel h2{font-size:21px}
  article{padding:22px 18px}article h1{font-size:27px}article h2{font-size:22px}
  .results{grid-template-columns:1fr}
- .detail{padding:20px}.detail-grid{grid-template-columns:1fr;gap:14px}
- .onpage{position:static;order:-1;padding:14px}
- .onpage nav{display:flex;flex-wrap:wrap;gap:6px}
- .onpage button{width:auto;background:var(--soft);color:var(--ink);padding:8px 12px}
- .detail section{scroll-margin-top:235px}
+ .detail{padding:20px}.detail-grid{grid-template-columns:minmax(0,1fr);gap:14px}.onpage{min-width:0}
+ .onpage{position:sticky;top:238px;z-index:40;order:-1;padding:12px 14px;background:#fff}
+ .onpage h3{font-size:15px;margin-bottom:6px}
+ .onpage nav{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-bottom:2px;scrollbar-width:none}
+ .onpage nav::-webkit-scrollbar{display:none}
+ .onpage button{width:auto;flex:none;background:var(--soft);color:var(--ink);padding:9px 13px}
+ .onpage button.on{background:var(--navy);color:#fff}
+ #term-pop{left:12px!important;right:12px;top:auto!important;bottom:12px;max-width:none}
+ .detail section{scroll-margin-top:12px}
  .detail table{min-width:0}.detail thead{display:none}
  .detail tr{display:block;padding:10px 0;box-shadow:inset 0 -1px 0 #e3eaf1}
  .detail td{display:block;box-shadow:none;padding:3px 4px}
@@ -206,6 +225,10 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 44px;color:var(--muted);fon
 </main>
 <footer>Sumber kebenaran: dokumentasi resmi AWS. Bila ada perbedaan, yang berlaku dokumentasi resmi AWS.</footer>
 <button class="to-top" type="button" id="to-top">Ke atas</button>
+<div id="term-pop" role="dialog" aria-modal="false" aria-labelledby="term-title" hidden>
+  <button id="term-close" type="button" aria-label="Tutup penjelasan">&times;</button>
+  <h4 id="term-title"></h4><p id="term-body"></p>
+</div>
 
 <script>
 (function(){
@@ -404,21 +427,89 @@ document.querySelectorAll("#isi h2").forEach(function(h){
 
 
 /* --- Detail internal per resource (data skema resmi, dimuat per service) --- */
+/* Glosarium istilah: hover di desktop, tap/klik di HP, fokus keyboard juga bisa.
+   Satu sumber teks untuk semua resource; ganti isi di sini saja bila glosarium diperbarui. */
+var GLOSSARY={
+ "required":{t:"Required (Wajib)",d:"Properti ini wajib diisi agar resource dapat dibuat atau diperbarui. Jika kosong, CloudFormation dapat menolak template atau pembuatan resource gagal.",e:"CidrBlock: 10.0.0.0/16"},
+ "optional":{t:"Optional (Opsional)",d:"Properti ini boleh tidak diisi. Jika kosong, AWS memakai nilai default atau perilaku bawaan resource tersebut, bila tersedia.",e:"EnableDnsHostnames: true"},
+ "conditional":{t:"Conditional (Wajib bersyarat)",d:"Wajib hanya pada kondisi tertentu, misalnya wajib memilih salah satu dari dua properti. Syarat persisnya ada di keterangan atribut ini."},
+ "write-only":{t:"Write-only (Hanya bisa diisi)",d:"Nilainya bisa diisi saat resource dibuat atau diubah, tetapi tidak bisa dibaca kembali dari AWS setelah tersimpan. Biasanya dipakai untuk data sensitif seperti password.",e:"MasterUserPassword: kata-sandi-rahasia"},
+ "create-only":{t:"Create-only (Hanya saat pembuatan)",d:"Properti ini hanya dapat ditentukan saat resource pertama kali dibuat. Mengubah nilainya memaksa CloudFormation mengganti resource lama dengan resource baru.",e:"mengubah BucketName mengganti bucket"},
+ "read-only":{t:"Read-only (Hasil dari AWS)",d:"Nilai ini dihasilkan AWS setelah resource dibuat dan tidak ditulis di dalam Properties. Nilainya dibaca melalui Ref atau Fn::GetAtt, bila didukung resource tersebut.",e:"Arn bucket hasil pembuatan"},
+ "ref":{t:"Ref",d:"Fungsi bawaan untuk mengambil nilai parameter atau nilai utama sebuah resource. Untuk resource, nilai yang dikembalikan bergantung pada jenis resource-nya, sering berupa ID fisik.",e:"VpcId: !Ref MyVPC"},
+ "fn-getatt":{t:"Fn::GetAtt",d:"Fungsi bawaan untuk mengambil atribut tertentu dari resource yang sudah dibuat, misalnya ARN, nama DNS, atau endpoint. Berbeda dengan Ref yang mengambil nilai utama resource.",e:"BucketArn: !GetAtt MyBucket.Arn"},
+ "dependson":{t:"DependsOn",d:"Menentukan resource lain yang harus selesai dibuat terlebih dahulu. Dipakai bila urutan pembuatan tidak terdeteksi otomatis melalui Ref atau Fn::GetAtt.",e:"DependsOn: MyGatewayAttachment"},
+ "deletionpolicy":{t:"DeletionPolicy",d:"Menentukan nasib resource ketika stack dihapus. Pilihannya Delete untuk menghapus, Retain untuk mempertahankan resource di luar pengelolaan stack, atau Snapshot untuk membuat snapshot sebelum resource dihapus bila didukung.",e:"DeletionPolicy: Retain"},
+ "updatereplacepolicy":{t:"UpdateReplacePolicy",d:"Menentukan nasib resource fisik lama ketika pembaruan template memaksa penggantian resource. Pilihannya Delete, Retain, atau Snapshot; ini berbeda dari DeletionPolicy yang berlaku saat stack dihapus.",e:"UpdateReplacePolicy: Snapshot"},
+ "type":{t:"Type",d:"Jenis resource AWS yang akan dibuat, ditulis dalam format AWS::Service::Resource. Nilai ini menentukan properti apa saja yang tersedia.",e:"Type: AWS::S3::Bucket"},
+ "properties":{t:"Properties",d:"Bagian berisi pengaturan khusus untuk resource tersebut. Isinya berbeda-beda menurut Type resource yang dipilih.",e:"Properties: { BucketName: data-saya }"},
+ "return-values":{t:"Return values (Nilai balikan)",d:"Nilai yang tersedia setelah resource dibuat dan dapat diambil dari resource lain. Nilai utama diambil dengan Ref, sedangkan atribut tertentu diambil dengan Fn::GetAtt.",e:"!GetAtt MyBucket.Arn"},
+ "syntax":{t:"Syntax (Sintaks)",d:"Struktur penulisan resource di dalam template, biasanya dalam format YAML atau JSON. Bagian ini menunjukkan susunan Type dan Properties yang benar."},
+ "iam":{t:"IAM",d:"Layanan AWS untuk mengatur identitas dan izin akses, termasuk user, role, dan policy. Banyak resource membutuhkan role IAM agar dapat mengakses layanan AWS lain."},
+ "arn":{t:"ARN",d:"Amazon Resource Name, yaitu identitas unik sebuah resource AWS. Formatnya memuat layanan, region, akun, dan nama atau ID resource, meskipun sebagian bagian dapat kosong untuk layanan tertentu.",e:"arn:aws:s3:::nama-bucket"},
+ "tag":{t:"Tag (Label)",d:"Pasangan kunci dan nilai yang ditempelkan ke resource sebagai metadata. Tag dipakai untuk pengelompokan, pelacakan biaya, dan pengaturan izin.",e:"Environment: production"},
+ "enum":{t:"Nilai yang diizinkan",d:"Properti ini hanya menerima pilihan nilai tertentu yang sudah ditetapkan AWS. Nilai di luar daftar tersebut akan ditolak.",e:"Enabled atau Disabled"},
+ "pattern":{t:"Pattern (Pola format)",d:"Aturan format yang harus dipenuhi nilai properti, biasanya ditulis sebagai regular expression. Nilai yang tidak cocok dengan polanya akan ditolak.",e:"^[a-z0-9-]+$"},
+ "default":{t:"Default (Nilai bawaan)",d:"Nilai yang dipakai otomatis bila pengguna tidak mengisi nilai lain. Pada parameter template, nilai ini dapat diganti saat stack dibuat atau diperbarui.",e:"Default: t3.micro"}
+};
+function termBtn(key,label,cls){
+  return '<button type="button" class="'+(cls||"term")+'" data-term="'+key+'" aria-haspopup="dialog" title="Ketuk atau arahkan untuk penjelasan">'+label+'</button>';
+}
+var termPop=document.getElementById("term-pop"),termPinned=false,termCurrent=null;
+function showTerm(key,anchor,pin){
+  var g=GLOSSARY[key]; if(!g)return;
+  document.getElementById("term-title").textContent=g.t;
+  document.getElementById("term-body").innerHTML=g.d+(g.e?'<span class="term-ex">Contoh: <code>'+esc(g.e)+"</code></span>":"");
+  termPop.hidden=false; termPop.classList.add("open");
+  termCurrent=key; termPinned=!!pin;
+  if(window.innerWidth>640&&anchor){
+    var r=anchor.getBoundingClientRect(),w=Math.min(360,window.innerWidth-24);
+    termPop.style.width=w+"px";
+    termPop.style.left=Math.max(12,Math.min(r.left,window.innerWidth-w-12))+"px";
+    var below=r.bottom+10;
+    termPop.style.top=(below+termPop.offsetHeight>window.innerHeight-12?Math.max(12,r.top-termPop.offsetHeight-10):below)+"px";
+  }else{termPop.style.width="";termPop.style.left="";termPop.style.top="";}
+}
+function hideTerm(){termPop.classList.remove("open");termPop.hidden=true;termPinned=false;termCurrent=null;}
+document.getElementById("term-close").addEventListener("click",hideTerm);
+document.addEventListener("click",function(e){
+  var b=e.target.closest?e.target.closest("[data-term]"):null;
+  if(b){
+    if(termPinned&&termCurrent===b.getAttribute("data-term")){hideTerm();return;}
+    showTerm(b.getAttribute("data-term"),b,true);return;
+  }
+  if(!termPop.contains(e.target))hideTerm();
+});
+document.addEventListener("mouseover",function(e){
+  var b=e.target.closest?e.target.closest("[data-term]"):null;
+  if(b&&window.matchMedia("(hover:hover)").matches&&!termPinned)showTerm(b.getAttribute("data-term"),b,false);
+});
+document.addEventListener("mouseout",function(e){
+  var b=e.target.closest?e.target.closest("[data-term]"):null;
+  if(b&&!termPinned&&!(e.relatedTarget&&termPop.contains(e.relatedTarget)))hideTerm();
+});
+document.addEventListener("focusin",function(e){
+  var b=e.target.closest?e.target.closest("[data-term]"):null;
+  if(b)showTerm(b.getAttribute("data-term"),b,false);
+});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")hideTerm();});
+window.addEventListener("scroll",function(){if(termPinned&&window.innerWidth>640)hideTerm();},{passive:true});
+
 var svcCache={};
 function svcFile(type){return "assets/svc/"+type.split("::")[1].toLowerCase()+".json";}
 function isConditional(p){
   return !p.r && /must specify either|required if|conditionally required|must specify one|at least one of/i.test(p.d||"");
 }
 function reqBadge(p){
-  if(p.ro)return '<span class="badge ro">Tidak diisi · Read-only</span>';
-  if(p.r)return '<span class="badge req">WAJIB · Required</span>';
-  if(isConditional(p))return '<span class="badge cond">WAJIB BERSYARAT · Conditional</span>';
-  return '<span class="badge opt">OPSIONAL · Optional</span>';
+  if(p.ro)return termBtn("read-only","Tidak diisi · Read-only","badge ro");
+  if(p.r)return termBtn("required","WAJIB · Required","badge req");
+  if(isConditional(p))return termBtn("conditional","WAJIB BERSYARAT · Conditional","badge cond");
+  return termBtn("optional","OPSIONAL · Optional","badge opt");
 }
 function badges(p){
   var b=reqBadge(p);
-  if(p.co)b+='<span class="badge co">create-only</span>';
-  if(p.wo)b+='<span class="badge wo">write-only</span>';
+  if(p.co)b+=termBtn("create-only","create-only","badge co");
+  if(p.wo)b+=termBtn("write-only","write-only","badge wo");
   return b;
 }
 function propRank(p){return p.r?0:isConditional(p)?1:p.ro?3:2;}
@@ -430,9 +521,12 @@ function propRows(props){
   return '<div class="tbl"><table><thead><tr><th>Atribut / Properti</th><th>Wajib atau Opsional</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody>'+
     names.map(function(n){
       var p=props[n],extra="";
-      if(p.e)extra+='<div>Nilai yang diizinkan: '+p.e.map(function(x){return '<code>'+esc(x)+'</code>';}).join(" ")+'</div>';
-      if(p.def)extra+='<div>Default: <code>'+esc(p.def)+'</code></div>';
-      if(p.pat)extra+='<div>Pola: <code>'+esc(p.pat)+'</code></div>';
+      if(p.e)extra+='<div>'+termBtn("enum","Nilai yang diizinkan")+': '+p.e.map(function(x){return '<code>'+esc(x)+'</code>';}).join(" ")+'</div>';
+      if(p.def)extra+='<div>'+termBtn("default","Default")+': <code>'+esc(p.def)+'</code></div>';
+      if(p.pat)extra+='<div>'+termBtn("pattern","Pattern (Pola)")+': <code>'+esc(p.pat)+'</code></div>';
+      if(/arn/i.test(n))extra+='<div>'+termBtn("arn","ARN")+'</div>';
+      if(/iam|rolearn|executionrole/i.test(n))extra+='<div>'+termBtn("iam","IAM")+'</div>';
+      if(/^tags?$/i.test(n)||/tag/i.test(p.t||""))extra+='<div>'+termBtn("tag","Tag")+'</div>';
       return '<tr><td><code>'+esc(n)+'</code></td><td>'+badges(p)+'</td><td><code>'+esc(p.t||"-")+'</code></td><td>'+esc(p.d||"")+extra+'</td></tr>';
     }).join("")+'</tbody></table></div>';
 }
@@ -455,61 +549,70 @@ function syntaxYaml(type,data){
   return lines.join("\n");
 }
 function legendHtml(){
-  return '<div class="legend">'+
-   '<div><span class="badge req">WAJIB · Required</span><p>Harus diisi di template. Kalau kosong, CloudFormation menolak stack sebelum resource dibuat.</p></div>'+
-   '<div><span class="badge cond">WAJIB BERSYARAT · Conditional</span><p>Wajib hanya pada kondisi tertentu, misalnya wajib memilih salah satu dari dua properti. Baca keterangan atributnya.</p></div>'+
-   '<div><span class="badge opt">OPSIONAL · Optional</span><p>Boleh tidak diisi. AWS memakai nilai default-nya. Di contoh template tetap ditampilkan supaya kamu tahu pilihan yang ada; hapus yang tidak perlu.</p></div>'+
-   '<div><span class="badge wo">write-only</span><p><strong>Write-only artinya:</strong> nilai hanya bisa <em>dikirim</em> saat resource dibuat atau diubah, tetapi <em>tidak bisa dibaca kembali</em> sesudahnya. CloudFormation dan API AWS tidak mengembalikan nilai ini, jadi tidak muncul di drift detection dan change set. Contohnya password dan ID pool IPAM. Simpan nilainya sendiri bila nanti dibutuhkan.</p></div>'+
-   '<div><span class="badge co">create-only</span><p><strong>Create-only artinya:</strong> hanya bisa ditentukan saat resource pertama dibuat. Mengubah nilainya sesudah itu memaksa CloudFormation membuat ulang resource (replacement), bukan mengubah di tempat.</p></div>'+
-   '<div><span class="badge ro">Tidak diisi · Read-only</span><p><strong>Read-only artinya:</strong> nilai dihasilkan AWS sesudah resource jadi, misalnya ID dan ARN. Jangan diisi di template; ambil nilainya dengan <code>Fn::GetAtt</code> (lihat Return values).</p></div>'+
+  return '<p class="term-hint">Semua label di halaman ini bisa di-hover (desktop) atau di-tap (HP) untuk penjelasan istilahnya.</p><div class="legend">'+
+   '<div>'+termBtn("required","WAJIB · Required","badge req")+'<p>Harus diisi di template. Kalau kosong, CloudFormation menolak stack sebelum resource dibuat.</p></div>'+
+   '<div>'+termBtn("conditional","WAJIB BERSYARAT · Conditional","badge cond")+'<p>Wajib hanya pada kondisi tertentu, misalnya wajib memilih salah satu dari dua properti. Baca keterangan atributnya.</p></div>'+
+   '<div>'+termBtn("optional","OPSIONAL · Optional","badge opt")+'<p>Boleh tidak diisi. AWS memakai nilai default-nya. Di contoh template tetap ditampilkan supaya kamu tahu pilihan yang ada; hapus yang tidak perlu.</p></div>'+
+   '<div>'+termBtn("write-only","write-only","badge wo")+'<p><strong>Write-only artinya:</strong> nilai hanya bisa <em>dikirim</em> saat resource dibuat atau diubah, tetapi <em>tidak bisa dibaca kembali</em> sesudahnya. CloudFormation dan API AWS tidak mengembalikan nilai ini, jadi tidak muncul di drift detection dan change set. Contohnya password dan ID pool IPAM. Simpan nilainya sendiri bila nanti dibutuhkan.</p></div>'+
+   '<div>'+termBtn("create-only","create-only","badge co")+'<p><strong>Create-only artinya:</strong> hanya bisa ditentukan saat resource pertama dibuat. Mengubah nilainya sesudah itu memaksa CloudFormation membuat ulang resource (replacement), bukan mengubah di tempat.</p></div>'+
+   '<div>'+termBtn("read-only","Tidak diisi · Read-only","badge ro")+'<p><strong>Read-only artinya:</strong> nilai dihasilkan AWS sesudah resource jadi, misalnya ID dan ARN. Jangan diisi di template; ambil nilainya dengan <code>Fn::GetAtt</code> (lihat Return values).</p></div>'+
    '</div>';
 }
+function resourceAttrsHtml(){
+  return '<h4>Atribut resource (di luar Properties)</h4><p class="sub">Atribut ini ditulis sejajar dengan Type, bukan di dalam Properties. Hover atau tap namanya untuk penjelasan.</p><div class="attrs">'+
+   '<div>'+termBtn("dependson","DependsOn")+'<p>Urutan pembuatan dipaksa sesudah resource lain.</p></div>'+
+   '<div>'+termBtn("deletionpolicy","DeletionPolicy")+'<p>Nasib resource saat stack dihapus: Delete, Retain, atau Snapshot.</p></div>'+
+   '<div>'+termBtn("updatereplacepolicy","UpdateReplacePolicy")+'<p>Nasib resource lama saat update memaksa penggantian.</p></div>'+
+   '</div><pre><code>Resources:\n  ContohResource:\n    Type: AWS::...\n    DependsOn: ResourceLain\n    DeletionPolicy: Retain\n    UpdateReplacePolicy: Snapshot\n    Properties:\n      ...</code></pre>';
+}
 function returnValuesHtml(type,data){
-  var props=data.props||{};
-  var ro=Object.keys(props).filter(function(n){return props[n].ro;}).sort();
-  var ident=ro.filter(function(n){
-    return (props[n].t||"").indexOf("("+type+".")>-1||n==="Id"||n==="Arn";
-  });
-  var h='<h4>Ref</h4><p><code>!Ref ContohResource</code> mengembalikan identitas utama (primary identifier) resource ini'+
-    (ident.length?', pada skema terbaca sebagai atribut <code>'+esc(ident.join(", "))+'</code>':'')+
-    '. Pakai ini untuk menyambungkan resource lain, misalnya mengisi ID resource ini ke properti resource berikutnya.</p>'+
-    '<pre><code>Outputs:\n  ContohId:\n    Value: !Ref ContohResource</code></pre>';
-  h+='<h4>Fn::GetAtt</h4><p><code>!GetAtt ContohResource.&lt;Atribut&gt;</code> mengambil atribut read-only yang dihasilkan AWS. Atribut dari skema resmi:</p>';
-  if(!ro.length){
-    h+='<p class="sub">Skema resmi tidak mencantumkan atribut read-only untuk resource ini, jadi tidak ada atribut Fn::GetAtt tingkat atas. Cek sumber resmi AWS untuk atribut bersarang bila ada.</p>';
+  var ret=data.ret||{ref:[],getatt:[]};
+  var h='<h4>'+termBtn("ref","Ref")+'</h4>';
+  if(ret.ref.length){
+    h+='<p><code>!Ref ContohResource</code> mengembalikan <strong>primary identifier</strong> resource ini menurut skema resmi: '+
+      ret.ref.map(function(x){return '<code>'+esc(x)+'</code>';}).join(", ")+
+      (ret.ref.length>1?' (identitas gabungan beberapa atribut)':'')+
+      '. Pakai ini untuk menyambungkan resource lain, misalnya mengisi ID resource ini ke properti resource berikutnya.</p>';
   }else{
-    h+='<div class="tbl"><table><thead><tr><th>Atribut</th><th>Tipe</th><th>Cara ambil</th><th>Keterangan</th></tr></thead><tbody>'+
-      ro.map(function(n){
-        var p=props[n];
-        return '<tr><td><code>'+esc(n)+'</code></td><td><code>'+esc(p.t||"-")+'</code></td><td><code>!GetAtt ContohResource.'+esc(n)+'</code></td><td>'+esc(p.d||"")+'</td></tr>';
-      }).join("")+'</tbody></table></div>'+
-      '<p class="sub">Atribut bersarang (misalnya <code>Objek.SubAtribut</code>) dan atribut tambahan di luar skema registry bisa ada di sumber resmi AWS.</p>';
+    h+='<p><code>!Ref ContohResource</code> mengembalikan primary identifier resource ini (ID atau nama, tergantung tipenya — cek sumber resmi). Skema resmi tidak mencantumkan primaryIdentifier untuk resource ini.</p>';
+  }
+  h+='<pre><code>Outputs:\n  ContohId:\n    Value: !Ref ContohResource</code></pre>';
+  h+='<h4>'+termBtn("fn-getatt","Fn::GetAtt")+'</h4>'+
+    '<p>Atribut <strong>read-only dari skema resmi</strong> (<code>readOnlyProperties</code>), umumnya bisa diambil dengan <code>!GetAtt ContohResource.&lt;Atribut&gt;</code>. Ini bukan daftar GetAtt resmi yang lengkap — atribut tambahan bisa ada di sumber resmi AWS.</p>';
+  if(!ret.getatt.length){
+    h+='<p class="sub">Skema resmi tidak mencantumkan atribut read-only untuk resource ini. Cek sumber resmi AWS untuk atribut Fn::GetAtt bila ada.</p>';
+  }else{
+    h+='<div class="tbl"><table><thead><tr><th>Atribut read-only (skema)</th><th>Cara ambil</th></tr></thead><tbody>'+
+      ret.getatt.map(function(n){
+        return '<tr><td><code>'+esc(n)+'</code></td><td><code>!GetAtt ContohResource.'+esc(n)+'</code></td></tr>';
+      }).join("")+'</tbody></table></div>';
   }
   return h;
 }
 function seeAlsoHtml(type,data){
-  var seg=type.split("::"),name=seg[2];
-  var wanted={};
-  var text=JSON.stringify(data.props||{})+" "+(data.desc||"");
-  var re=/[A-Z]{2,}::[A-Za-z0-9]+::[A-Za-z0-9]+/g,m;
-  while((m=re.exec(text))!==null){if(m[0]!==type)wanted[m[0]]=2;}
-  resources.forEach(function(r){
-    if(r.type===type)return;
-    var rn=r.type.split("::")[2];
-    if(r.service===data.svc&&(rn.indexOf(name)>-1||name.indexOf(rn)>-1))wanted[r.type]=(wanted[r.type]||0)+1;
-  });
-  var list=Object.keys(wanted).filter(function(t){
-    return resources.some(function(r){return r.type===t;});
-  }).sort(function(a,b){return wanted[b]-wanted[a]||a.localeCompare(b);}).slice(0,12);
-  if(!list.length)list=resources.filter(function(r){return r.service===data.svc&&r.type!==type;}).slice(0,8).map(function(r){return r.type;});
-  if(!list.length)list=["AWS::EC2::VPC","AWS::S3::Bucket","AWS::Lambda::Function","AWS::IAM::Role"].filter(function(t){return t!==type;});
-  return '<p class="sub">Resource terkait di service yang sama dan resource yang dirujuk properti di atas. Klik untuk membuka detail internalnya.</p>'+
-    '<div class="seealso">'+list.map(function(t){
+  var rel=data.rel||[];
+  var direct=rel.filter(function(x){return !x[1];}).map(function(x){return x[0];});
+  var reverse=rel.filter(function(x){return x[1];}).map(function(x){return x[0];});
+  function grid(list){
+    return '<div class="seealso">'+list.map(function(t){
       return '<a href="#resource/'+encodeURIComponent(t)+'">'+esc(t)+'</a>';
-    }).join("")+'</div>'+
-    '<p><a class="btn alt src-btn" href="'+esc(data.url)+'" target="_blank" rel="noopener">Sumber resmi AWS untuk resource ini</a></p>';
+    }).join("")+'</div>';
+  }
+  var h="";
+  if(direct.length)h+='<h4>Terkait langsung</h4><p class="sub">Dirujuk properti/deskripsi resource ini, atau nama berkerabat di service yang sama.</p>'+grid(direct);
+  if(reverse.length)h+='<h4>Dirujuk oleh / sering dipakai bersama</h4><p class="sub">Resource lain yang propertinya merujuk resource ini.</p>'+grid(reverse);
+  if(!rel.length){
+    var same=resources.filter(function(r){return r.service===data.svc&&r.type!==type;}).slice(0,8).map(function(r){return r.type;});
+    if(same.length){
+      h+='<h4>Lainnya di service yang sama</h4><p class="sub">Tidak ditemukan kaitan langsung dari data skema; ini resource lain di '+esc(data.svc)+'.</p>'+grid(same);
+    }else{
+      h+='<h4>Resource populer</h4><p class="sub">Service ini hanya punya resource ini; mulai dari yang populer:</p>'+
+        grid(["AWS::EC2::VPC","AWS::S3::Bucket","AWS::Lambda::Function","AWS::IAM::Role"].filter(function(t){return t!==type;}));
+    }
+  }
+  h+='<p><a class="btn alt src-btn" href="'+esc(data.url)+'" target="_blank" rel="noopener">Sumber resmi AWS untuk resource ini</a></p>';
+  return h;
 }
-
 function yamlQuote(v){return JSON.stringify(String(v));}
 function kebab(s){return s.replace(/([a-z0-9])([A-Z])/g,"$1-$2").replace(/[^A-Za-z0-9]+/g,"-").toLowerCase();}
 function labelOf(p){
@@ -688,13 +791,13 @@ function showDetail(type){
       Object.keys(d.props).length+' atribut: '+counts.req+' wajib, '+counts.cond+' wajib bersyarat, '+counts.opt+' opsional, '+counts.ro+' read-only</p>'+
       (d.desc?'<p>'+esc(d.desc)+'</p>':'')+
       '<div class="detail-grid"><div class="detail-main">'+
-      '<section id="detail-syntax"><h3>Syntax</h3><p class="sub">Bentuk dasarnya di template YAML. Setiap atribut berlabel WAJIB atau OPSIONAL.</p><pre><code>'+esc(syntaxYaml(type,d))+'</code></pre></section>'+
-      '<section id="detail-properties"><h3>Properties</h3>'+legendHtml()+propRows(d.props)+
+      '<section id="detail-syntax"><h3>'+termBtn("syntax","Syntax")+'</h3><p class="sub">Bentuk dasarnya di template YAML. Setiap atribut berlabel WAJIB atau OPSIONAL. Istilah '+termBtn("type","Type")+' dan '+termBtn("properties","Properties")+' bisa di-hover/di-tap.</p><pre><code>'+esc(syntaxYaml(type,d))+'</code></pre>'+resourceAttrsHtml()+'</section>'+
+      '<section id="detail-properties"><h3>'+termBtn("properties","Properties")+'</h3>'+legendHtml()+propRows(d.props)+
       (defNames.length?'<h4>Tipe bersarang ('+defNames.length+')</h4><p class="sub">Objek di dalam properti di atas. Atributnya juga berlabel WAJIB atau OPSIONAL.</p>'+defNames.map(function(n){
         var df=d.defs[n];
         return '<details><summary>'+esc(n)+'</summary>'+(df.d?'<p>'+esc(df.d)+'</p>':'')+propRows(df.p)+'</details>';
       }).join(""):'')+'</section>'+
-      '<section id="detail-return"><h3>Return values</h3>'+returnValuesHtml(type,d)+'</section>'+
+      '<section id="detail-return"><h3>'+termBtn("return-values","Return values")+'</h3>'+returnValuesHtml(type,d)+'</section>'+
       '<section id="detail-examples"><h3>Examples</h3><p class="sub">Contoh template YAML lengkap: semua properti wajib dan opsional ditampilkan berlabel, termasuk tipe bersarang. Nilai contoh wajib disesuaikan sebelum deploy; properti opsional boleh dihapus.</p><p><button class="btn" type="button" id="copy-template">Salin template</button></p><pre><code id="template-code">'+esc(yamlFullTemplate(type,d))+'</code></pre></section>'+
       '<section id="detail-seealso"><h3>See also</h3>'+seeAlsoHtml(type,d)+'</section>'+
       '<p class="sub">Data properti dari skema resource provider resmi AWS (cfn-lint 1.64.0, gabungan semua Region, 31 Desember 2026).</p>'+
@@ -714,6 +817,26 @@ function showDetail(type){
       });
     });
     document.getElementById("detail-back").addEventListener("click",function(){history.back();});
+    /* Scrollspy: tombol On this page aktif mengikuti posisi scroll. */
+    if(window.__spy)window.__spy.disconnect();
+    var spyBtns=box.querySelectorAll("[data-goto]");
+    if(spyBtns.length)spyBtns[0].classList.add("on");
+    if("IntersectionObserver" in window){
+      window.__spy=new IntersectionObserver(function(entries){
+        entries.forEach(function(en){
+          if(en.isIntersecting){
+            spyBtns.forEach(function(x){
+              var on=x.getAttribute("data-goto")===en.target.id;
+              x.classList.toggle("on",on);
+              if(on&&window.innerWidth<=640)x.scrollIntoView({block:"nearest",inline:"center"});
+            });
+          }
+        });
+      },{rootMargin:"-30% 0px -60% 0px",threshold:0});
+      ["detail-syntax","detail-properties","detail-return","detail-examples","detail-seealso"].forEach(function(id){
+        var el=document.getElementById(id); if(el)window.__spy.observe(el);
+      });
+    }
     var cp=document.getElementById("copy-template");
     if(cp)cp.addEventListener("click",function(){
       var txt=document.getElementById("template-code").textContent;

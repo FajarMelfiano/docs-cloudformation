@@ -94,6 +94,12 @@ Istilah yang wajib dibedakan:
 | Drift | Selisih antara keadaan nyata resource dan yang dideklarasikan template, biasanya karena diubah manual di console. |
 | Nested stack | Stack di dalam stack; template induk memanggil template anak. |
 | Export / ImportValue | Cara stack lain memakai nilai Output stack ini (cross-stack reference). |
+| Examples | Contoh potongan template; belum tentu siap deploy, sesuaikan dulu nilainya. |
+| See also | Tautan resource/panduan terkait untuk dibaca berikutnya. |
+| Intrinsic function | Fungsi bawaan yang dihitung saat template dijalankan, mis. `Ref`, `Fn::GetAtt`, `Fn::Sub`, `Fn::If`. |
+| Pseudo parameter | Parameter bawaan yang otomatis tersedia (Region, akun, nama stack), diambil via `Ref`, mis. `!Ref AWS::Region`. |
+| Rollback | Pengembalian stack ke keadaan stabil sebelumnya saat pembuatan/update gagal. |
+| Custom resource | Resource dengan logika buat/ubah/hapus sendiri, biasanya Lambda (`Custom::...`). |
 
 Prinsip kerja yang menentukan semua perilaku CloudFormation:
 
