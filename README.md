@@ -21,24 +21,28 @@ Bila ada perbedaan antara dokumen ini dan dokumentasi resmi AWS, yang berlaku
 adalah dokumentasi resmi AWS. Harga, kuota, dan ketersediaan resource berubah
 per Region dan waktu; selalu cek sebelum deploy.
 
-## Cara mencari per service / resource
+## Cara mencari per service / resource / properti
 
-Di situsnya (<https://fajarmelfiano.github.io/docs-cloudformation/>) ada tab
-di bagian atas halaman:
+Di situsnya (<https://fajarmelfiano.github.io/docs-cloudformation/>) ada empat tab
+utama dan pencarian cepat (`/` atau `Ctrl+K` di desktop):
 
-- **Cari Service** — ketik service atau resource (`EC2`, `vpc`, `EC2::vpc`,
+- **Cari Service (323):** ketik service atau resource (`EC2`, `vpc`, `EC2::vpc`,
   `AWS::EC2::VPC`); hasil resource langsung membuka detail internal, hasil
-  service melompat ke daftar resource-nya. Ada 323 service.
-- **Cari Resource** — ketik nama resource (Bucket, Instance, Function) atau
-  type lengkap (`AWS::EC2::VPC`). Ada 2.002 resource type; klik hasil atau
-  nama resource di inventaris untuk membuka **detail internal** di situs ini:
-  deskripsi, tabel properti (tipe, wajib/read-only/create-only, nilai yang
-  diizinkan), contoh template YAML lengkap semua properti wajib dan opsional
-  berlabel dengan nilai contoh termasuk tipe bersarang, semuanya dari skema
-  resource provider resmi AWS. Tautan ke docs AWS hanya tombol kecil
-  "Sumber resmi AWS" di halaman detail itu.
-- **Panduan** — daftar semua bab di bawah ini.
-- **Contoh Template** — contoh hemat VPC, EC2, S3, Lambda, API Gateway, RDS.
+  service bisa dibuka daftar resource-nya langsung di tempat atau dilompat ke
+  inventaris.
+- **Cari Resource (2.002), Properti, dan Istilah:** ketik nama resource
+  (`Bucket`, `Instance`, `Function`), type lengkap (`AWS::EC2::VPC`), nama
+  properti lintas semua resource (mis. `CidrBlock`, `BucketEncryption`,
+  `MasterUserPassword`), atau istilah CloudFormation (`write-only`, `drift`,
+  `rollback`). Klik resource untuk membuka **detail internal** di situs ini:
+  ringkasan skema Bahasa Indonesia, tabel properti (tipe, wajib/bersyarat/opsional/
+  read-only/create-only/write-only), contoh template YAML lengkap dengan blok
+  warna status properti, semuanya dari skema resource provider resmi AWS. Tautan
+  ke docs AWS hanya tombol kecil "Sumber resmi AWS" di halaman detail itu.
+- **Panduan:** daftar semua 26 bab panduan dari konsep sampai cleanup.
+- **Contoh Template:** pratinjau YAML interaktif dan tombol salin untuk 6 contoh
+  hemat (VPC, EC2, S3, Lambda, API Gateway, RDS). Semua contoh divalidasi sintaks
+  YAML dan `cfn-lint`, tetapi belum dideploy ke akun AWS sungguhan.
 
 Di GitHub, inventaris lengkapnya ada di bagian 26 di bawah; gunakan
 Ctrl+F / Cmd+F untuk mencari nama service atau resource type.
@@ -428,12 +432,11 @@ ketergantungan yang tidak dinyatakan lewat referensi.
 
 Perilaku update per properti ada tiga kelas, dan ini menentukan risiko update:
 
-1. **Update with no interruption**: diubah di tempat, resource tetap hidup.
-2. **Update with some interruptions**: diubah di tempat tetapi resource
-   sempat berhenti/restart, mis. ganti instance type EC2.
-3. **Replacement**: resource lama dihapus, resource baru dibuat. Physical ID
-   berubah, data di resource lama bisa hilang bila tidak dilindungi
-   `UpdateReplacePolicy`. Contoh: ganti `BucketName`, ganti AMI instance.
+| Kelas update | Apa yang terjadi pada resource nyata | Risiko & perlindungan |
+|---|---|---|
+| **No interruption** | Diubah di tempat tanpa menghentikan layanan. | Risiko terendah; tetap periksa change set. |
+| **Some interruptions** | Diubah di tempat, tetapi layanan sempat berhenti/restart singkat (mis. ganti instance type EC2). | Jadwalkan di jendela maintenance atau gunakan Multi-AZ/Auto Scaling. |
+| **Replacement** | Resource baru dibuat lalu resource lama dihapus (atau sebaliknya). Physical ID berubah. | Risiko tertinggi untuk data (RDS, S3, EBS). Pada skema resmi, properti yang selalu memicu replacement bertanda `create-only`. Lindungi dengan `UpdateReplacePolicy: Retain` atau `Snapshot` + backup. |
 
 Kelas tiap properti tertulis di halaman resmi resource type itu
 ("Update requires: ..."). Change set menunjukkan resource mana yang akan
@@ -492,19 +495,19 @@ bentuk panjang JSON/YAML memakai nama `Fn::...`.
 | `Fn::Length` | `!Length daftar` | Panjang daftar (butuh `AWS::LanguageExtensions`). | `!Length !Ref SubnetIds` |
 | `Fn::ToJsonString` | `!ToJsonString nilai` | Ubah nilai jadi string JSON (butuh `AWS::LanguageExtensions`). | untuk policy dinamis |
 | `Fn::Transform` | `!Transform` | Jalankan macro pada potongan template. | bagian 18 |
-| Rule functions: `Fn::EachMemberEquals`, `Fn::EachMemberIn`, `Fn::ValueOf`, `Fn::ValueOfAll`, `Fn::RefAll` | — | Hanya di dalam section `Rules` untuk validasi parameter. | bagian 3 |
+| Rule functions: `Fn::EachMemberEquals`, `Fn::EachMemberIn`, `Fn::ValueOf`, `Fn::ValueOfAll`, `Fn::RefAll` | (bentuk panjang) | Hanya di dalam section `Rules` untuk validasi parameter. | bagian 3 |
 
 Tempat intrinsic function boleh dipakai: properti resource, output, metadata
 resource, update policy, dan pembentukan condition. Tidak boleh di semua
 tempat; mis. `Default` parameter dan nilai Mapping harus literal.
 
-Dua function yang paling sering salah pakai:
+Perbandingan cepat tiga function yang paling sering dipakai bersama:
 
-- `!Ref` ke resource mengembalikan physical ID, yang artinya beda-beda:
-  bucket mengembalikan nama bucket, SNS topic mengembalikan ARN, EIP
-  mengembalikan IP. Jangan menebak; cek baris "Ref" di halaman resmi resource.
-- `!GetAtt` bentuk pendek memakai titik: `!GetAtt Database.Endpoint.Address`.
-  Atribut bersarang memang ditulis begitu.
+| Kebutuhan | Pakai | Contoh | Catatan penting |
+|---|---|---|---|
+| Ambil nilai parameter, pseudo parameter, atau identitas utama resource | `!Ref` | `!Ref Vpc` | Arti nilai balik beda per resource (bucket -> nama, SNS -> ARN, VPC -> VPC ID). Cek bagian Return values / sumber resmi. |
+| Ambil atribut spesifik selain nilai utama (ARN, DNS, endpoint) | `!GetAtt` | `!GetAtt Database.Endpoint.Address` | Bentuk pendek memakai titik untuk atribut bersarang. Di situs ini daftar GetAtt disimpulkan dari `readOnlyProperties` skema resmi, bukan daftar lengkap AWS. |
+| Gabungkan string dengan parameter, pseudo parameter, dan atribut resource | `!Sub` | `!Sub 'arn:${AWS::Partition}:s3:::${Bucket}'` | Lebih ringkas daripada `!Join`; pakai `${!Teks}` untuk menulis karakter `${Teks}` literal. |
 
 ## 10. Pseudo parameters
 
@@ -1082,10 +1085,18 @@ aws cloudformation wait stack-delete-complete --stack-name dev-app
 
 ## 24. Contoh template hemat di repo ini
 
-Semua contoh di folder [`examples/`](examples/) sudah divalidasi sintaks
-YAML-nya (termasuk custom tag `!Ref`/`!Sub`/dst.) dan lolos `cfn-lint`
-tanpa temuan pada saat dokumen ini ditulis. Tetap jalankan change set dan
-cek harga Region tujuan sebelum deploy.
+> **Status uji jujur:** semua 6 contoh di folder [`examples/`](examples/) sudah
+> divalidasi sintaks YAML-nya (termasuk tag `!Ref`/`!Sub`/dst.) dan lolos
+> `cfn-lint` tanpa temuan saat ditulis, **tetapi belum dideploy ke akun AWS
+> sungguhan**. Selalu periksa parameter, jalankan change set, cek ketersediaan
+> serta tarif di Region tujuan, dan siapkan cleanup sebelum deploy.
+
+Checklist singkat sebelum mencoba deploy salah satu contoh:
+
+1. Pastikan Region tujuan (`--region ap-southeast-3` atau Region lain) mendukung resource terkait.
+2. Periksa parameter tanpa `Default` (mis. `AllowedSshCidr`, `KeyPairName`, `VpcId`) dan isi sesuai akunmu.
+3. Jalankan `aws cloudformation create-change-set` lebih dulu sebelum eksekusi pada akun yang sudah dipakai bekerja.
+4. Catat resource berbayar per jam (EC2, RDS) dan hapus stack segera setelah latihan selesai.
 
 | File | Isi | Catatan hemat/aman |
 |---|---|---|
@@ -1517,21 +1528,21 @@ resource provider AWS. Cara menyusunnya, supaya bisa diverifikasi ulang:
 Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halaman resmi propertinya (sintaks YAML/JSON, properti wajib/opsional, perilaku update, nilai `Ref`, dan atribut `Fn::GetAtt`).
 
 <details>
-<summary><strong>Alexa::ASK</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/Alexa_ASK.html">halaman resmi service</a></summary>
+<summary><strong>Alexa::ASK</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/Alexa_ASK.html">halaman resmi service</a></summary>
 
 - [`Alexa::ASK::Skill`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ask-skill.html)
 
 </details>
 
 <details>
-<summary><strong>AMZN::SDC</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AMZN_SDC.html">halaman resmi service</a></summary>
+<summary><strong>AMZN::SDC</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AMZN_SDC.html">halaman resmi service</a></summary>
 
 - [`AMZN::SDC::Deployment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sdc-deployment.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::AccessAnalyzer</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AccessAnalyzer.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AccessAnalyzer</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AccessAnalyzer.html">halaman resmi service</a></summary>
 
 - [`AWS::AccessAnalyzer::Analyzer`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-accessanalyzer-analyzer.html)
 - [`AWS::AccessAnalyzer::ArchiveRule`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-accessanalyzer-archiverule.html)
@@ -1539,7 +1550,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AccountAccess</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AccountAccess.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AccountAccess</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AccountAccess.html">halaman resmi service</a></summary>
 
 - [`AWS::AccountAccess::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-accountaccess-application.html)
 - [`AWS::AccountAccess::Entitlement`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-accountaccess-entitlement.html)
@@ -1547,7 +1558,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ACMPCA</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ACMPCA.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ACMPCA</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ACMPCA.html">halaman resmi service</a></summary>
 
 - [`AWS::ACMPCA::Certificate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-acmpca-certificate.html)
 - [`AWS::ACMPCA::CertificateAuthority`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-acmpca-certificateauthority.html)
@@ -1557,7 +1568,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AgentRegistry</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AgentRegistry.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AgentRegistry</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AgentRegistry.html">halaman resmi service</a></summary>
 
 - [`AWS::AgentRegistry::Publisher`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-agentregistry-publisher.html)
 - [`AWS::AgentRegistry::Registry`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-agentregistry-registry.html)
@@ -1566,14 +1577,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AIOps</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AIOps.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AIOps</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AIOps.html">halaman resmi service</a></summary>
 
 - [`AWS::AIOps::InvestigationGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-aiops-investigationgroup.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::AmazonMQ</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AmazonMQ.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AmazonMQ</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AmazonMQ.html">halaman resmi service</a></summary>
 
 - [`AWS::AmazonMQ::Broker`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-amazonmq-broker.html)
 - [`AWS::AmazonMQ::Configuration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-amazonmq-configuration.html)
@@ -1582,7 +1593,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Amplify</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Amplify.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Amplify</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Amplify.html">halaman resmi service</a></summary>
 
 - [`AWS::Amplify::App`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-amplify-app.html)
 - [`AWS::Amplify::Branch`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-amplify-branch.html)
@@ -1592,7 +1603,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AmplifyGen3</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AmplifyGen3.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AmplifyGen3</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AmplifyGen3.html">halaman resmi service</a></summary>
 
 - [`AWS::AmplifyGen3::App`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-amplifygen3-app.html)
 - [`AWS::AmplifyGen3::DomainAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-amplifygen3-domainassociation.html)
@@ -1604,7 +1615,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AmplifyUIBuilder</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AmplifyUIBuilder.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AmplifyUIBuilder</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AmplifyUIBuilder.html">halaman resmi service</a></summary>
 
 - [`AWS::AmplifyUIBuilder::Component`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-amplifyuibuilder-component.html)
 - [`AWS::AmplifyUIBuilder::Form`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-amplifyuibuilder-form.html)
@@ -1613,7 +1624,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ApiGateway</strong> — 22 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ApiGateway.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ApiGateway</strong> - 22 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ApiGateway.html">halaman resmi service</a></summary>
 
 - [`AWS::ApiGateway::Account`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigateway-account.html)
 - [`AWS::ApiGateway::ApiKey`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigateway-apikey.html)
@@ -1641,7 +1652,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ApiGatewayV2</strong> — 15 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ApiGatewayV2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ApiGatewayV2</strong> - 15 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ApiGatewayV2.html">halaman resmi service</a></summary>
 
 - [`AWS::ApiGatewayV2::Api`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigatewayv2-api.html)
 - [`AWS::ApiGatewayV2::ApiGatewayManagedOverrides`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigatewayv2-apigatewaymanagedoverrides.html)
@@ -1662,7 +1673,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::APIPortal</strong> — 12 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_APIPortal.html">halaman resmi service</a></summary>
+<summary><strong>AWS::APIPortal</strong> - 12 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_APIPortal.html">halaman resmi service</a></summary>
 
 - [`AWS::APIPortal::DiscoveryConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apiportal-discoveryconfiguration.html)
 - [`AWS::APIPortal::DiscoveryEnablement`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apiportal-discoveryenablement.html)
@@ -1680,7 +1691,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AppConfig</strong> — 10 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppConfig.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AppConfig</strong> - 10 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppConfig.html">halaman resmi service</a></summary>
 
 - [`AWS::AppConfig::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appconfig-application.html)
 - [`AWS::AppConfig::ConfigurationProfile`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appconfig-configurationprofile.html)
@@ -1696,7 +1707,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AppFabric</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppFabric.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AppFabric</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppFabric.html">halaman resmi service</a></summary>
 
 - [`AWS::AppFabric::AppAuthorization`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appfabric-appauthorization.html)
 - [`AWS::AppFabric::AppBundle`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appfabric-appbundle.html)
@@ -1706,7 +1717,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AppFlow</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppFlow.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AppFlow</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppFlow.html">halaman resmi service</a></summary>
 
 - [`AWS::AppFlow::Connector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appflow-connector.html)
 - [`AWS::AppFlow::ConnectorProfile`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appflow-connectorprofile.html)
@@ -1715,7 +1726,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AppIntegrations</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppIntegrations.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AppIntegrations</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppIntegrations.html">halaman resmi service</a></summary>
 
 - [`AWS::AppIntegrations::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appintegrations-application.html)
 - [`AWS::AppIntegrations::DataIntegration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appintegrations-dataintegration.html)
@@ -1724,7 +1735,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ApplicationAutoScaling</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ApplicationAutoScaling.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ApplicationAutoScaling</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ApplicationAutoScaling.html">halaman resmi service</a></summary>
 
 - [`AWS::ApplicationAutoScaling::ScalableTarget`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-applicationautoscaling-scalabletarget.html)
 - [`AWS::ApplicationAutoScaling::ScalingPolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-applicationautoscaling-scalingpolicy.html)
@@ -1732,14 +1743,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ApplicationInsights</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ApplicationInsights.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ApplicationInsights</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ApplicationInsights.html">halaman resmi service</a></summary>
 
 - [`AWS::ApplicationInsights::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-applicationinsights-application.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::ApplicationSignals</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ApplicationSignals.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ApplicationSignals</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ApplicationSignals.html">halaman resmi service</a></summary>
 
 - [`AWS::ApplicationSignals::Discovery`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-applicationsignals-discovery.html)
 - [`AWS::ApplicationSignals::GroupingConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-applicationsignals-groupingconfiguration.html)
@@ -1749,7 +1760,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AppMesh</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppMesh.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AppMesh</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppMesh.html">halaman resmi service</a></summary>
 
 - [`AWS::AppMesh::GatewayRoute`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appmesh-gatewayroute.html)
 - [`AWS::AppMesh::Mesh`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appmesh-mesh.html)
@@ -1762,7 +1773,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AppRunner</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppRunner.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AppRunner</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppRunner.html">halaman resmi service</a></summary>
 
 - [`AWS::AppRunner::AutoScalingConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apprunner-autoscalingconfiguration.html)
 - [`AWS::AppRunner::ObservabilityConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apprunner-observabilityconfiguration.html)
@@ -1773,7 +1784,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AppStream</strong> — 13 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppStream.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AppStream</strong> - 13 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppStream.html">halaman resmi service</a></summary>
 
 - [`AWS::AppStream::AppBlock`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appstream-appblock.html)
 - [`AWS::AppStream::AppBlockBuilder`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appstream-appblockbuilder.html)
@@ -1792,7 +1803,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AppSync</strong> — 13 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppSync.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AppSync</strong> - 13 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppSync.html">halaman resmi service</a></summary>
 
 - [`AWS::AppSync::Api`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appsync-api.html)
 - [`AWS::AppSync::ApiCache`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-appsync-apicache.html)
@@ -1811,14 +1822,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AppTest</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppTest.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AppTest</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AppTest.html">halaman resmi service</a></summary>
 
 - [`AWS::AppTest::TestCase`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apptest-testcase.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::APS</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_APS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::APS</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_APS.html">halaman resmi service</a></summary>
 
 - [`AWS::APS::AnomalyDetector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-aps-anomalydetector.html)
 - [`AWS::APS::ResourcePolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-aps-resourcepolicy.html)
@@ -1829,14 +1840,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ARCRegionSwitch</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ARCRegionSwitch.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ARCRegionSwitch</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ARCRegionSwitch.html">halaman resmi service</a></summary>
 
 - [`AWS::ARCRegionSwitch::Plan`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-arcregionswitch-plan.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::ARCZonalShift</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ARCZonalShift.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ARCZonalShift</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ARCZonalShift.html">halaman resmi service</a></summary>
 
 - [`AWS::ARCZonalShift::AutoshiftObserverNotificationStatus`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-arczonalshift-autoshiftobservernotificationstatus.html)
 - [`AWS::ARCZonalShift::ZonalAutoshiftConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-arczonalshift-zonalautoshiftconfiguration.html)
@@ -1844,14 +1855,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Assurance</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Assurance.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Assurance</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Assurance.html">halaman resmi service</a></summary>
 
 - [`AWS::Assurance::Environment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-assurance-environment.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Athena</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Athena.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Athena</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Athena.html">halaman resmi service</a></summary>
 
 - [`AWS::Athena::CapacityReservation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-athena-capacityreservation.html)
 - [`AWS::Athena::DataCatalog`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-athena-datacatalog.html)
@@ -1863,7 +1874,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AuditManager</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AuditManager.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AuditManager</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AuditManager.html">halaman resmi service</a></summary>
 
 - [`AWS::AuditManager::Assessment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-auditmanager-assessment.html)
 - [`AWS::AuditManager::AssessmentFramework`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-auditmanager-assessmentframework.html)
@@ -1872,7 +1883,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AutoScaling</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AutoScaling.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AutoScaling</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AutoScaling.html">halaman resmi service</a></summary>
 
 - [`AWS::AutoScaling::AutoScalingGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-autoscaling-autoscalinggroup.html)
 - [`AWS::AutoScaling::LaunchConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-autoscaling-launchconfiguration.html)
@@ -1884,21 +1895,21 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::AutoScalingPlans</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AutoScalingPlans.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AutoScalingPlans</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AutoScalingPlans.html">halaman resmi service</a></summary>
 
 - [`AWS::AutoScalingPlans::ScalingPlan`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-autoscalingplans-scalingplan.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::AWSExternalAnthropic</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AWSExternalAnthropic.html">halaman resmi service</a></summary>
+<summary><strong>AWS::AWSExternalAnthropic</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_AWSExternalAnthropic.html">halaman resmi service</a></summary>
 
 - [`AWS::AWSExternalAnthropic::Workspace`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-awsexternalanthropic-workspace.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::B2BI</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_B2BI.html">halaman resmi service</a></summary>
+<summary><strong>AWS::B2BI</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_B2BI.html">halaman resmi service</a></summary>
 
 - [`AWS::B2BI::Capability`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-b2bi-capability.html)
 - [`AWS::B2BI::Partnership`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-b2bi-partnership.html)
@@ -1908,7 +1919,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Backup</strong> — 11 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Backup.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Backup</strong> - 11 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Backup.html">halaman resmi service</a></summary>
 
 - [`AWS::Backup::BackupAccessPoint`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-backup-backupaccesspoint.html)
 - [`AWS::Backup::BackupPlan`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-backup-backupplan.html)
@@ -1925,7 +1936,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::BackupExternal</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BackupExternal.html">halaman resmi service</a></summary>
+<summary><strong>AWS::BackupExternal</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BackupExternal.html">halaman resmi service</a></summary>
 
 - [`AWS::BackupExternal::Appliance`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-backupexternal-appliance.html)
 - [`AWS::BackupExternal::ApplianceNode`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-backupexternal-appliancenode.html)
@@ -1935,14 +1946,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::BackupGateway</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BackupGateway.html">halaman resmi service</a></summary>
+<summary><strong>AWS::BackupGateway</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BackupGateway.html">halaman resmi service</a></summary>
 
 - [`AWS::BackupGateway::Hypervisor`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-backupgateway-hypervisor.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Batch</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Batch.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Batch</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Batch.html">halaman resmi service</a></summary>
 
 - [`AWS::Batch::ComputeEnvironment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-batch-computeenvironment.html)
 - [`AWS::Batch::ConsumableResource`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-batch-consumableresource.html)
@@ -1955,7 +1966,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::BCM</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BCM.html">halaman resmi service</a></summary>
+<summary><strong>AWS::BCM</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BCM.html">halaman resmi service</a></summary>
 
 - [`AWS::BCM::Dashboard`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bcm-dashboard.html)
 - [`AWS::BCM::ScheduledReport`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bcm-scheduledreport.html)
@@ -1963,14 +1974,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::BCMDataExports</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BCMDataExports.html">halaman resmi service</a></summary>
+<summary><strong>AWS::BCMDataExports</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BCMDataExports.html">halaman resmi service</a></summary>
 
 - [`AWS::BCMDataExports::Export`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bcmdataexports-export.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::BcmPricingCalculator</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BcmPricingCalculator.html">halaman resmi service</a></summary>
+<summary><strong>AWS::BcmPricingCalculator</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BcmPricingCalculator.html">halaman resmi service</a></summary>
 
 - [`AWS::BcmPricingCalculator::BillEstimate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bcmpricingcalculator-billestimate.html)
 - [`AWS::BcmPricingCalculator::BillScenario`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bcmpricingcalculator-billscenario.html)
@@ -1979,7 +1990,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Bedrock</strong> — 23 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Bedrock.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Bedrock</strong> - 23 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Bedrock.html">halaman resmi service</a></summary>
 
 - [`AWS::Bedrock::Agent`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bedrock-agent.html)
 - [`AWS::Bedrock::AgentAlias`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bedrock-agentalias.html)
@@ -2008,7 +2019,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::BedrockAgentCore</strong> — 27 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BedrockAgentCore.html">halaman resmi service</a></summary>
+<summary><strong>AWS::BedrockAgentCore</strong> - 27 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BedrockAgentCore.html">halaman resmi service</a></summary>
 
 - [`AWS::BedrockAgentCore::ApiKeyCredentialProvider`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bedrockagentcore-apikeycredentialprovider.html)
 - [`AWS::BedrockAgentCore::BrowserCustom`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bedrockagentcore-browsercustom.html)
@@ -2041,21 +2052,21 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::BedrockMantle</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BedrockMantle.html">halaman resmi service</a></summary>
+<summary><strong>AWS::BedrockMantle</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BedrockMantle.html">halaman resmi service</a></summary>
 
 - [`AWS::BedrockMantle::Project`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bedrockmantle-project.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Billing</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Billing.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Billing</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Billing.html">halaman resmi service</a></summary>
 
 - [`AWS::Billing::BillingView`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-billing-billingview.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::BillingConductor</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BillingConductor.html">halaman resmi service</a></summary>
+<summary><strong>AWS::BillingConductor</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_BillingConductor.html">halaman resmi service</a></summary>
 
 - [`AWS::BillingConductor::BillingGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-billingconductor-billinggroup.html)
 - [`AWS::BillingConductor::CustomLineItem`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-billingconductor-customlineitem.html)
@@ -2065,14 +2076,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Braket</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Braket.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Braket</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Braket.html">halaman resmi service</a></summary>
 
 - [`AWS::Braket::SpendingLimit`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-braket-spendinglimit.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Budgets</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Budgets.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Budgets</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Budgets.html">halaman resmi service</a></summary>
 
 - [`AWS::Budgets::Budget`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-budgets-budget.html)
 - [`AWS::Budgets::BudgetsAction`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-budgets-budgetsaction.html)
@@ -2080,7 +2091,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Cases</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Cases.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Cases</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Cases.html">halaman resmi service</a></summary>
 
 - [`AWS::Cases::Case`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cases-case.html)
 - [`AWS::Cases::CaseRule`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cases-caserule.html)
@@ -2093,7 +2104,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Cassandra</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Cassandra.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Cassandra</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Cassandra.html">halaman resmi service</a></summary>
 
 - [`AWS::Cassandra::Keyspace`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cassandra-keyspace.html)
 - [`AWS::Cassandra::Table`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cassandra-table.html)
@@ -2102,14 +2113,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CDK</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CDK.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CDK</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CDK.html">halaman resmi service</a></summary>
 
 - [`AWS::CDK::Metadata`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cdk-metadata.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::CE</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CE.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CE</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CE.html">halaman resmi service</a></summary>
 
 - [`AWS::CE::AnomalyMonitor`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ce-anomalymonitor.html)
 - [`AWS::CE::AnomalySubscription`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ce-anomalysubscription.html)
@@ -2118,7 +2129,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CertificateManager</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CertificateManager.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CertificateManager</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CertificateManager.html">halaman resmi service</a></summary>
 
 - [`AWS::CertificateManager::Account`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-certificatemanager-account.html)
 - [`AWS::CertificateManager::AcmeDomainValidation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-certificatemanager-acmedomainvalidation.html)
@@ -2129,7 +2140,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Chatbot</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Chatbot.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Chatbot</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Chatbot.html">halaman resmi service</a></summary>
 
 - [`AWS::Chatbot::CustomAction`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-chatbot-customaction.html)
 - [`AWS::Chatbot::MicrosoftTeamsChannelConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-chatbot-microsoftteamschannelconfiguration.html)
@@ -2138,7 +2149,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Chime</strong> — 9 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Chime.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Chime</strong> - 9 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Chime.html">halaman resmi service</a></summary>
 
 - [`AWS::Chime::AppInstance`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-chime-appinstance.html)
 - [`AWS::Chime::AppInstanceBot`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-chime-appinstancebot.html)
@@ -2153,7 +2164,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CleanRooms</strong> — 9 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CleanRooms.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CleanRooms</strong> - 9 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CleanRooms.html">halaman resmi service</a></summary>
 
 - [`AWS::CleanRooms::AnalysisTemplate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cleanrooms-analysistemplate.html)
 - [`AWS::CleanRooms::Collaboration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cleanrooms-collaboration.html)
@@ -2168,7 +2179,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CleanRoomsML</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CleanRoomsML.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CleanRoomsML</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CleanRoomsML.html">halaman resmi service</a></summary>
 
 - [`AWS::CleanRoomsML::ConfiguredModelAlgorithm`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cleanroomsml-configuredmodelalgorithm.html)
 - [`AWS::CleanRoomsML::ConfiguredModelAlgorithmAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cleanroomsml-configuredmodelalgorithmassociation.html)
@@ -2177,14 +2188,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Cloud9</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Cloud9.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Cloud9</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Cloud9.html">halaman resmi service</a></summary>
 
 - [`AWS::Cloud9::EnvironmentEC2`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloud9-environmentec2.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::CloudExtensions</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudExtensions.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CloudExtensions</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudExtensions.html">halaman resmi service</a></summary>
 
 - [`AWS::CloudExtensions::Profile`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudextensions-profile.html)
 - [`AWS::CloudExtensions::ProfileEntry`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudextensions-profileentry.html)
@@ -2192,7 +2203,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CloudFormation</strong> — 21 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudFormation.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CloudFormation</strong> - 21 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudFormation.html">halaman resmi service</a></summary>
 
 - [`AWS::CloudFormation::ChangeSet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudformation-changeset.html)
 - [`AWS::CloudFormation::CustomResource`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudformation-customresource.html)
@@ -2219,7 +2230,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CloudFront</strong> — 22 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudFront.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CloudFront</strong> - 22 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudFront.html">halaman resmi service</a></summary>
 
 - [`AWS::CloudFront::AnycastIpList`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudfront-anycastiplist.html)
 - [`AWS::CloudFront::CachePolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudfront-cachepolicy.html)
@@ -2247,14 +2258,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CloudHSM</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudHSM.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CloudHSM</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudHSM.html">halaman resmi service</a></summary>
 
 - [`AWS::CloudHSM::Cluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudhsm-cluster.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::CloudTrail</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudTrail.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CloudTrail</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudTrail.html">halaman resmi service</a></summary>
 
 - [`AWS::CloudTrail::Channel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudtrail-channel.html)
 - [`AWS::CloudTrail::Dashboard`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudtrail-dashboard.html)
@@ -2265,7 +2276,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CloudWatch</strong> — 22 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudWatch.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CloudWatch</strong> - 22 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CloudWatch.html">halaman resmi service</a></summary>
 
 - [`AWS::CloudWatch::AccessGrant`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudwatch-accessgrant.html)
 - [`AWS::CloudWatch::AccessProfile`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudwatch-accessprofile.html)
@@ -2293,7 +2304,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CodeArtifact</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeArtifact.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CodeArtifact</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeArtifact.html">halaman resmi service</a></summary>
 
 - [`AWS::CodeArtifact::Domain`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codeartifact-domain.html)
 - [`AWS::CodeArtifact::PackageGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codeartifact-packagegroup.html)
@@ -2302,7 +2313,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CodeBuild</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeBuild.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CodeBuild</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeBuild.html">halaman resmi service</a></summary>
 
 - [`AWS::CodeBuild::Fleet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codebuild-fleet.html)
 - [`AWS::CodeBuild::Project`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codebuild-project.html)
@@ -2312,14 +2323,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CodeCommit</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeCommit.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CodeCommit</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeCommit.html">halaman resmi service</a></summary>
 
 - [`AWS::CodeCommit::Repository`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codecommit-repository.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::CodeConnections</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeConnections.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CodeConnections</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeConnections.html">halaman resmi service</a></summary>
 
 - [`AWS::CodeConnections::Connection`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codeconnections-connection.html)
 - [`AWS::CodeConnections::Host`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codeconnections-host.html)
@@ -2327,7 +2338,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CodeDeploy</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeDeploy.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CodeDeploy</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeDeploy.html">halaman resmi service</a></summary>
 
 - [`AWS::CodeDeploy::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codedeploy-application.html)
 - [`AWS::CodeDeploy::DeploymentConfig`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codedeploy-deploymentconfig.html)
@@ -2336,21 +2347,21 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CodeGuruProfiler</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeGuruProfiler.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CodeGuruProfiler</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeGuruProfiler.html">halaman resmi service</a></summary>
 
 - [`AWS::CodeGuruProfiler::ProfilingGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codeguruprofiler-profilinggroup.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::CodeGuruReviewer</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeGuruReviewer.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CodeGuruReviewer</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeGuruReviewer.html">halaman resmi service</a></summary>
 
 - [`AWS::CodeGuruReviewer::RepositoryAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codegurureviewer-repositoryassociation.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::CodePipeline</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodePipeline.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CodePipeline</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodePipeline.html">halaman resmi service</a></summary>
 
 - [`AWS::CodePipeline::CustomActionType`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codepipeline-customactiontype.html)
 - [`AWS::CodePipeline::Pipeline`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codepipeline-pipeline.html)
@@ -2359,14 +2370,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CodeStar</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeStar.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CodeStar</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeStar.html">halaman resmi service</a></summary>
 
 - [`AWS::CodeStar::GitHubRepository`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codestar-githubrepository.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::CodeStarConnections</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeStarConnections.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CodeStarConnections</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeStarConnections.html">halaman resmi service</a></summary>
 
 - [`AWS::CodeStarConnections::Connection`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codestarconnections-connection.html)
 - [`AWS::CodeStarConnections::RepositoryLink`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codestarconnections-repositorylink.html)
@@ -2375,14 +2386,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CodeStarNotifications</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeStarNotifications.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CodeStarNotifications</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CodeStarNotifications.html">halaman resmi service</a></summary>
 
 - [`AWS::CodeStarNotifications::NotificationRule`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codestarnotifications-notificationrule.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Cognito</strong> — 21 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Cognito.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Cognito</strong> - 21 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Cognito.html">halaman resmi service</a></summary>
 
 - [`AWS::Cognito::CIMDPolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cognito-cimdpolicy.html)
 - [`AWS::Cognito::IdentityPool`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cognito-identitypool.html)
@@ -2409,7 +2420,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Comprehend</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Comprehend.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Comprehend</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Comprehend.html">halaman resmi service</a></summary>
 
 - [`AWS::Comprehend::DocumentClassifier`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-comprehend-documentclassifier.html)
 - [`AWS::Comprehend::DocumentClassifierEndpoint`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-comprehend-documentclassifierendpoint.html)
@@ -2420,14 +2431,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ComputeOptimizer</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ComputeOptimizer.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ComputeOptimizer</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ComputeOptimizer.html">halaman resmi service</a></summary>
 
 - [`AWS::ComputeOptimizer::AutomationRule`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-computeoptimizer-automationrule.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Config</strong> — 11 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Config.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Config</strong> - 11 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Config.html">halaman resmi service</a></summary>
 
 - [`AWS::Config::AggregationAuthorization`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-config-aggregationauthorization.html)
 - [`AWS::Config::ConfigRule`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-config-configrule.html)
@@ -2444,7 +2455,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Connect</strong> — 39 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Connect.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Connect</strong> - 39 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Connect.html">halaman resmi service</a></summary>
 
 - [`AWS::Connect::AgentStatus`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-connect-agentstatus.html)
 - [`AWS::Connect::ApprovedOrigin`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-connect-approvedorigin.html)
@@ -2489,14 +2500,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ConnectCampaigns</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ConnectCampaigns.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ConnectCampaigns</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ConnectCampaigns.html">halaman resmi service</a></summary>
 
 - [`AWS::ConnectCampaigns::Campaign`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-connectcampaigns-campaign.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::ConnectCampaignsV2</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ConnectCampaignsV2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ConnectCampaignsV2</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ConnectCampaignsV2.html">halaman resmi service</a></summary>
 
 - [`AWS::ConnectCampaignsV2::Campaign`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-connectcampaignsv2-campaign.html)
 - [`AWS::ConnectCampaignsV2::InstanceIntegration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-connectcampaignsv2-instanceintegration.html)
@@ -2505,7 +2516,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ControlTower</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ControlTower.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ControlTower</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ControlTower.html">halaman resmi service</a></summary>
 
 - [`AWS::ControlTower::EnabledBaseline`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-controltower-enabledbaseline.html)
 - [`AWS::ControlTower::EnabledControl`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-controltower-enabledcontrol.html)
@@ -2514,7 +2525,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CredentialBroker</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CredentialBroker.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CredentialBroker</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CredentialBroker.html">halaman resmi service</a></summary>
 
 - [`AWS::CredentialBroker::CredentialProvider`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-credentialbroker-credentialprovider.html)
 - [`AWS::CredentialBroker::CredentialProviderPool`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-credentialbroker-credentialproviderpool.html)
@@ -2522,14 +2533,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::CUR</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CUR.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CUR</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CUR.html">halaman resmi service</a></summary>
 
 - [`AWS::CUR::ReportDefinition`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cur-reportdefinition.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::CustomerProfiles</strong> — 12 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CustomerProfiles.html">halaman resmi service</a></summary>
+<summary><strong>AWS::CustomerProfiles</strong> - 12 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_CustomerProfiles.html">halaman resmi service</a></summary>
 
 - [`AWS::CustomerProfiles::CalculatedAttributeDefinition`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-customerprofiles-calculatedattributedefinition.html)
 - [`AWS::CustomerProfiles::Domain`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-customerprofiles-domain.html)
@@ -2547,7 +2558,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DataBrew</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DataBrew.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DataBrew</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DataBrew.html">halaman resmi service</a></summary>
 
 - [`AWS::DataBrew::Dataset`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-databrew-dataset.html)
 - [`AWS::DataBrew::Job`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-databrew-job.html)
@@ -2559,7 +2570,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DataExchange</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DataExchange.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DataExchange</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DataExchange.html">halaman resmi service</a></summary>
 
 - [`AWS::DataExchange::DataSet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dataexchange-dataset.html)
 - [`AWS::DataExchange::EventAction`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dataexchange-eventaction.html)
@@ -2567,14 +2578,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DataPipeline</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DataPipeline.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DataPipeline</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DataPipeline.html">halaman resmi service</a></summary>
 
 - [`AWS::DataPipeline::Pipeline`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-datapipeline-pipeline.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::DataSync</strong> — 13 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DataSync.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DataSync</strong> - 13 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DataSync.html">halaman resmi service</a></summary>
 
 - [`AWS::DataSync::Agent`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-datasync-agent.html)
 - [`AWS::DataSync::LocationAzureBlob`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-datasync-locationazureblob.html)
@@ -2593,7 +2604,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DataZone</strong> — 17 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DataZone.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DataZone</strong> - 17 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DataZone.html">halaman resmi service</a></summary>
 
 - [`AWS::DataZone::Connection`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-datazone-connection.html)
 - [`AWS::DataZone::DataSource`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-datazone-datasource.html)
@@ -2616,7 +2627,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DAX</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DAX.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DAX</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DAX.html">halaman resmi service</a></summary>
 
 - [`AWS::DAX::Cluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dax-cluster.html)
 - [`AWS::DAX::ParameterGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dax-parametergroup.html)
@@ -2625,7 +2636,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Deadline</strong> — 13 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Deadline.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Deadline</strong> - 13 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Deadline.html">halaman resmi service</a></summary>
 
 - [`AWS::Deadline::Budget`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-deadline-budget.html)
 - [`AWS::Deadline::Farm`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-deadline-farm.html)
@@ -2644,7 +2655,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Detective</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Detective.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Detective</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Detective.html">halaman resmi service</a></summary>
 
 - [`AWS::Detective::Graph`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-detective-graph.html)
 - [`AWS::Detective::MemberInvitation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-detective-memberinvitation.html)
@@ -2653,7 +2664,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DeviceFarm</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DeviceFarm.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DeviceFarm</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DeviceFarm.html">halaman resmi service</a></summary>
 
 - [`AWS::DeviceFarm::DevicePool`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-devicefarm-devicepool.html)
 - [`AWS::DeviceFarm::InstanceProfile`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-devicefarm-instanceprofile.html)
@@ -2666,7 +2677,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DevOpsAgent</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DevOpsAgent.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DevOpsAgent</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DevOpsAgent.html">halaman resmi service</a></summary>
 
 - [`AWS::DevOpsAgent::AgentSpace`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-devopsagent-agentspace.html)
 - [`AWS::DevOpsAgent::Asset`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-devopsagent-asset.html)
@@ -2678,7 +2689,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DevOpsGuru</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DevOpsGuru.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DevOpsGuru</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DevOpsGuru.html">halaman resmi service</a></summary>
 
 - [`AWS::DevOpsGuru::LogAnomalyDetectionIntegration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-devopsguru-loganomalydetectionintegration.html)
 - [`AWS::DevOpsGuru::NotificationChannel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-devopsguru-notificationchannel.html)
@@ -2687,7 +2698,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DirectConnect</strong> — 8 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DirectConnect.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DirectConnect</strong> - 8 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DirectConnect.html">halaman resmi service</a></summary>
 
 - [`AWS::DirectConnect::Connection`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-directconnect-connection.html)
 - [`AWS::DirectConnect::DirectConnectGateway`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-directconnect-directconnectgateway.html)
@@ -2701,7 +2712,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DirectoryService</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DirectoryService.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DirectoryService</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DirectoryService.html">halaman resmi service</a></summary>
 
 - [`AWS::DirectoryService::MicrosoftAD`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-directoryservice-microsoftad.html)
 - [`AWS::DirectoryService::SimpleAD`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-directoryservice-simplead.html)
@@ -2709,14 +2720,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DLM</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DLM.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DLM</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DLM.html">halaman resmi service</a></summary>
 
 - [`AWS::DLM::LifecyclePolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dlm-lifecyclepolicy.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::DMS</strong> — 11 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DMS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DMS</strong> - 11 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DMS.html">halaman resmi service</a></summary>
 
 - [`AWS::DMS::Certificate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dms-certificate.html)
 - [`AWS::DMS::DataMigration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dms-datamigration.html)
@@ -2733,7 +2744,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DocDB</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DocDB.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DocDB</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DocDB.html">halaman resmi service</a></summary>
 
 - [`AWS::DocDB::DBCluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-docdb-dbcluster.html)
 - [`AWS::DocDB::DBClusterParameterGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-docdb-dbclusterparametergroup.html)
@@ -2745,7 +2756,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DocDBElastic</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DocDBElastic.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DocDBElastic</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DocDBElastic.html">halaman resmi service</a></summary>
 
 - [`AWS::DocDBElastic::Cluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-docdbelastic-cluster.html)
 - [`AWS::DocDBElastic::ClusterSnapshot`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-docdbelastic-clustersnapshot.html)
@@ -2753,7 +2764,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DRS</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DRS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DRS</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DRS.html">halaman resmi service</a></summary>
 
 - [`AWS::DRS::LaunchConfigurationTemplate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-drs-launchconfigurationtemplate.html)
 - [`AWS::DRS::RecoveryPlan`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-drs-recoveryplan.html)
@@ -2763,7 +2774,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DSQL</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DSQL.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DSQL</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DSQL.html">halaman resmi service</a></summary>
 
 - [`AWS::DSQL::Cluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dsql-cluster.html)
 - [`AWS::DSQL::Stream`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dsql-stream.html)
@@ -2771,7 +2782,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::DynamoDB</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DynamoDB.html">halaman resmi service</a></summary>
+<summary><strong>AWS::DynamoDB</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_DynamoDB.html">halaman resmi service</a></summary>
 
 - [`AWS::DynamoDB::GlobalTable`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dynamodb-globaltable.html)
 - [`AWS::DynamoDB::Table`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dynamodb-table.html)
@@ -2779,7 +2790,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::EC2</strong> — 129 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EC2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::EC2</strong> - 129 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EC2.html">halaman resmi service</a></summary>
 
 - [`AWS::EC2::ApplicationStatusCheck`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-applicationstatuscheck.html)
 - [`AWS::EC2::CapacityManagerDataExport`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-capacitymanagerdataexport.html)
@@ -2914,7 +2925,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ECR</strong> — 10 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ECR.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ECR</strong> - 10 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ECR.html">halaman resmi service</a></summary>
 
 - [`AWS::ECR::PublicPremiumRepository`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ecr-publicpremiumrepository.html)
 - [`AWS::ECR::PublicRepository`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ecr-publicrepository.html)
@@ -2930,7 +2941,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ECS</strong> — 12 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ECS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ECS</strong> - 12 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ECS.html">halaman resmi service</a></summary>
 
 - [`AWS::ECS::CapacityProvider`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ecs-capacityprovider.html)
 - [`AWS::ECS::Cluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ecs-cluster.html)
@@ -2948,7 +2959,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::EFS</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EFS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::EFS</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EFS.html">halaman resmi service</a></summary>
 
 - [`AWS::EFS::AccessPoint`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-efs-accesspoint.html)
 - [`AWS::EFS::FileSystem`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-efs-filesystem.html)
@@ -2957,7 +2968,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::EKS</strong> — 9 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EKS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::EKS</strong> - 9 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EKS.html">halaman resmi service</a></summary>
 
 - [`AWS::EKS::AccessEntry`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-eks-accessentry.html)
 - [`AWS::EKS::Addon`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-eks-addon.html)
@@ -2972,7 +2983,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ElastiCache</strong> — 12 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElastiCache.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ElastiCache</strong> - 12 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElastiCache.html">halaman resmi service</a></summary>
 
 - [`AWS::ElastiCache::CacheCluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticache-cachecluster.html)
 - [`AWS::ElastiCache::GlobalReplicationGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticache-globalreplicationgroup.html)
@@ -2990,7 +3001,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ElasticBeanstalk</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElasticBeanstalk.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ElasticBeanstalk</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElasticBeanstalk.html">halaman resmi service</a></summary>
 
 - [`AWS::ElasticBeanstalk::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticbeanstalk-application.html)
 - [`AWS::ElasticBeanstalk::ApplicationVersion`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticbeanstalk-applicationversion.html)
@@ -3000,14 +3011,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ElasticLoadBalancing</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElasticLoadBalancing.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ElasticLoadBalancing</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElasticLoadBalancing.html">halaman resmi service</a></summary>
 
 - [`AWS::ElasticLoadBalancing::LoadBalancer`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticloadbalancing-loadbalancer.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::ElasticLoadBalancingProxy</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElasticLoadBalancingProxy.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ElasticLoadBalancingProxy</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElasticLoadBalancingProxy.html">halaman resmi service</a></summary>
 
 - [`AWS::ElasticLoadBalancingProxy::CertificateAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticloadbalancingproxy-certificateassociation.html)
 - [`AWS::ElasticLoadBalancingProxy::Proxy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticloadbalancingproxy-proxy.html)
@@ -3015,7 +3026,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ElasticLoadBalancingV2</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElasticLoadBalancingV2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ElasticLoadBalancingV2</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElasticLoadBalancingV2.html">halaman resmi service</a></summary>
 
 - [`AWS::ElasticLoadBalancingV2::Listener`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticloadbalancingv2-listener.html)
 - [`AWS::ElasticLoadBalancingV2::ListenerCertificate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticloadbalancingv2-listenercertificate.html)
@@ -3028,14 +3039,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Elasticsearch</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Elasticsearch.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Elasticsearch</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Elasticsearch.html">halaman resmi service</a></summary>
 
 - [`AWS::Elasticsearch::Domain`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticsearch-domain.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::ElementalInference</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElementalInference.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ElementalInference</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ElementalInference.html">halaman resmi service</a></summary>
 
 - [`AWS::ElementalInference::Dictionary`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elementalinference-dictionary.html)
 - [`AWS::ElementalInference::Feed`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elementalinference-feed.html)
@@ -3043,7 +3054,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::EMR</strong> — 8 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EMR.html">halaman resmi service</a></summary>
+<summary><strong>AWS::EMR</strong> - 8 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EMR.html">halaman resmi service</a></summary>
 
 - [`AWS::EMR::Cluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-emr-cluster.html)
 - [`AWS::EMR::InstanceFleetConfig`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-emr-instancefleetconfig.html)
@@ -3057,7 +3068,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::EMRContainers</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EMRContainers.html">halaman resmi service</a></summary>
+<summary><strong>AWS::EMRContainers</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EMRContainers.html">halaman resmi service</a></summary>
 
 - [`AWS::EMRContainers::Endpoint`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-emrcontainers-endpoint.html)
 - [`AWS::EMRContainers::JobTemplate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-emrcontainers-jobtemplate.html)
@@ -3067,14 +3078,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::EMRServerless</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EMRServerless.html">halaman resmi service</a></summary>
+<summary><strong>AWS::EMRServerless</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EMRServerless.html">halaman resmi service</a></summary>
 
 - [`AWS::EMRServerless::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-emrserverless-application.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::EntityResolution</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EntityResolution.html">halaman resmi service</a></summary>
+<summary><strong>AWS::EntityResolution</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EntityResolution.html">halaman resmi service</a></summary>
 
 - [`AWS::EntityResolution::IdMappingWorkflow`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-entityresolution-idmappingworkflow.html)
 - [`AWS::EntityResolution::IdNamespace`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-entityresolution-idnamespace.html)
@@ -3085,7 +3096,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Events</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Events.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Events</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Events.html">halaman resmi service</a></summary>
 
 - [`AWS::Events::ApiDestination`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-events-apidestination.html)
 - [`AWS::Events::Archive`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-events-archive.html)
@@ -3098,7 +3109,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::EventSchemas</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EventSchemas.html">halaman resmi service</a></summary>
+<summary><strong>AWS::EventSchemas</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EventSchemas.html">halaman resmi service</a></summary>
 
 - [`AWS::EventSchemas::Discoverer`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-eventschemas-discoverer.html)
 - [`AWS::EventSchemas::Registry`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-eventschemas-registry.html)
@@ -3108,7 +3119,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::EventsV2</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EventsV2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::EventsV2</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EventsV2.html">halaman resmi service</a></summary>
 
 - [`AWS::EventsV2::EventBus`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-eventsv2-eventbus.html)
 - [`AWS::EventsV2::EventSource`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-eventsv2-eventsource.html)
@@ -3118,7 +3129,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Evidently</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Evidently.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Evidently</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Evidently.html">halaman resmi service</a></summary>
 
 - [`AWS::Evidently::Experiment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-evidently-experiment.html)
 - [`AWS::Evidently::Feature`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-evidently-feature.html)
@@ -3129,21 +3140,21 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::EVS</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EVS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::EVS</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_EVS.html">halaman resmi service</a></summary>
 
 - [`AWS::EVS::Environment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-evs-environment.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::FinSpace</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_FinSpace.html">halaman resmi service</a></summary>
+<summary><strong>AWS::FinSpace</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_FinSpace.html">halaman resmi service</a></summary>
 
 - [`AWS::FinSpace::Environment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-finspace-environment.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::FIS</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_FIS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::FIS</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_FIS.html">halaman resmi service</a></summary>
 
 - [`AWS::FIS::ExperimentTemplate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-fis-experimenttemplate.html)
 - [`AWS::FIS::TargetAccountConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-fis-targetaccountconfiguration.html)
@@ -3151,7 +3162,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::FMS</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_FMS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::FMS</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_FMS.html">halaman resmi service</a></summary>
 
 - [`AWS::FMS::ApplicationsList`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-fms-applicationslist.html)
 - [`AWS::FMS::NotificationChannel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-fms-notificationchannel.html)
@@ -3162,7 +3173,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Forecast</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Forecast.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Forecast</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Forecast.html">halaman resmi service</a></summary>
 
 - [`AWS::Forecast::Dataset`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-forecast-dataset.html)
 - [`AWS::Forecast::DatasetGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-forecast-datasetgroup.html)
@@ -3170,7 +3181,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::FraudDetector</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_FraudDetector.html">halaman resmi service</a></summary>
+<summary><strong>AWS::FraudDetector</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_FraudDetector.html">halaman resmi service</a></summary>
 
 - [`AWS::FraudDetector::Detector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-frauddetector-detector.html)
 - [`AWS::FraudDetector::EntityType`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-frauddetector-entitytype.html)
@@ -3183,7 +3194,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::FSx</strong> — 13 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_FSx.html">halaman resmi service</a></summary>
+<summary><strong>AWS::FSx</strong> - 13 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_FSx.html">halaman resmi service</a></summary>
 
 - [`AWS::FSx::Backup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-fsx-backup.html)
 - [`AWS::FSx::ClusterPeer`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-fsx-clusterpeer.html)
@@ -3202,7 +3213,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::GameLift</strong> — 11 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GameLift.html">halaman resmi service</a></summary>
+<summary><strong>AWS::GameLift</strong> - 11 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GameLift.html">halaman resmi service</a></summary>
 
 - [`AWS::GameLift::Alias`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-gamelift-alias.html)
 - [`AWS::GameLift::Build`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-gamelift-build.html)
@@ -3219,7 +3230,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::GameLiftStreams</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GameLiftStreams.html">halaman resmi service</a></summary>
+<summary><strong>AWS::GameLiftStreams</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GameLiftStreams.html">halaman resmi service</a></summary>
 
 - [`AWS::GameLiftStreams::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-gameliftstreams-application.html)
 - [`AWS::GameLiftStreams::StreamGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-gameliftstreams-streamgroup.html)
@@ -3227,14 +3238,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::GammaDilithium</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GammaDilithium.html">halaman resmi service</a></summary>
+<summary><strong>AWS::GammaDilithium</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GammaDilithium.html">halaman resmi service</a></summary>
 
 - [`AWS::GammaDilithium::JobDefinition`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-gammadilithium-jobdefinition.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::GlobalAccelerator</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GlobalAccelerator.html">halaman resmi service</a></summary>
+<summary><strong>AWS::GlobalAccelerator</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GlobalAccelerator.html">halaman resmi service</a></summary>
 
 - [`AWS::GlobalAccelerator::Accelerator`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-globalaccelerator-accelerator.html)
 - [`AWS::GlobalAccelerator::CrossAccountAttachment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-globalaccelerator-crossaccountattachment.html)
@@ -3244,7 +3255,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Glue</strong> — 29 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Glue.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Glue</strong> - 29 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Glue.html">halaman resmi service</a></summary>
 
 - [`AWS::Glue::Blueprint`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-glue-blueprint.html)
 - [`AWS::Glue::Catalog`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-glue-catalog.html)
@@ -3279,14 +3290,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Grafana</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Grafana.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Grafana</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Grafana.html">halaman resmi service</a></summary>
 
 - [`AWS::Grafana::Workspace`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-grafana-workspace.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Greengrass</strong> — 16 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Greengrass.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Greengrass</strong> - 16 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Greengrass.html">halaman resmi service</a></summary>
 
 - [`AWS::Greengrass::ConnectorDefinition`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-greengrass-connectordefinition.html)
 - [`AWS::Greengrass::ConnectorDefinitionVersion`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-greengrass-connectordefinitionversion.html)
@@ -3308,7 +3319,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::GreengrassV2</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GreengrassV2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::GreengrassV2</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GreengrassV2.html">halaman resmi service</a></summary>
 
 - [`AWS::GreengrassV2::ComponentVersion`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-greengrassv2-componentversion.html)
 - [`AWS::GreengrassV2::Deployment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-greengrassv2-deployment.html)
@@ -3316,7 +3327,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::GroundStation</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GroundStation.html">halaman resmi service</a></summary>
+<summary><strong>AWS::GroundStation</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GroundStation.html">halaman resmi service</a></summary>
 
 - [`AWS::GroundStation::Config`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-groundstation-config.html)
 - [`AWS::GroundStation::DataflowEndpointGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-groundstation-dataflowendpointgroup.html)
@@ -3326,7 +3337,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::GuardDuty</strong> — 11 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GuardDuty.html">halaman resmi service</a></summary>
+<summary><strong>AWS::GuardDuty</strong> - 11 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_GuardDuty.html">halaman resmi service</a></summary>
 
 - [`AWS::GuardDuty::CustomDetectionRuleAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-guardduty-customdetectionruleassociation.html)
 - [`AWS::GuardDuty::Detector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-guardduty-detector.html)
@@ -3343,21 +3354,21 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::HealthAgent</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_HealthAgent.html">halaman resmi service</a></summary>
+<summary><strong>AWS::HealthAgent</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_HealthAgent.html">halaman resmi service</a></summary>
 
 - [`AWS::HealthAgent::Domain`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-healthagent-domain.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::HealthImaging</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_HealthImaging.html">halaman resmi service</a></summary>
+<summary><strong>AWS::HealthImaging</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_HealthImaging.html">halaman resmi service</a></summary>
 
 - [`AWS::HealthImaging::Datastore`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-healthimaging-datastore.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::HealthLake</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_HealthLake.html">halaman resmi service</a></summary>
+<summary><strong>AWS::HealthLake</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_HealthLake.html">halaman resmi service</a></summary>
 
 - [`AWS::HealthLake::DataTransformationProfile`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-healthlake-datatransformationprofile.html)
 - [`AWS::HealthLake::FHIRDatastore`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-healthlake-fhirdatastore.html)
@@ -3365,7 +3376,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::IAM</strong> — 18 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IAM.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IAM</strong> - 18 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IAM.html">halaman resmi service</a></summary>
 
 - [`AWS::IAM::AccessKey`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-accesskey.html)
 - [`AWS::IAM::Group`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-group.html)
@@ -3389,7 +3400,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::IdentityStore</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IdentityStore.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IdentityStore</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IdentityStore.html">halaman resmi service</a></summary>
 
 - [`AWS::IdentityStore::Group`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-identitystore-group.html)
 - [`AWS::IdentityStore::GroupMembership`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-identitystore-groupmembership.html)
@@ -3398,7 +3409,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ImageBuilder</strong> — 9 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ImageBuilder.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ImageBuilder</strong> - 9 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ImageBuilder.html">halaman resmi service</a></summary>
 
 - [`AWS::ImageBuilder::Component`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-imagebuilder-component.html)
 - [`AWS::ImageBuilder::ContainerRecipe`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-imagebuilder-containerrecipe.html)
@@ -3413,7 +3424,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Inspector</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Inspector.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Inspector</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Inspector.html">halaman resmi service</a></summary>
 
 - [`AWS::Inspector::AssessmentTarget`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-inspector-assessmenttarget.html)
 - [`AWS::Inspector::AssessmentTemplate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-inspector-assessmenttemplate.html)
@@ -3422,7 +3433,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::InspectorV2</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_InspectorV2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::InspectorV2</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_InspectorV2.html">halaman resmi service</a></summary>
 
 - [`AWS::InspectorV2::CisScanConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-inspectorv2-cisscanconfiguration.html)
 - [`AWS::InspectorV2::CodeSecurityIntegration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-inspectorv2-codesecurityintegration.html)
@@ -3433,21 +3444,21 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Interconnect</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Interconnect.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Interconnect</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Interconnect.html">halaman resmi service</a></summary>
 
 - [`AWS::Interconnect::Connection`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-interconnect-connection.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::InternetMonitor</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_InternetMonitor.html">halaman resmi service</a></summary>
+<summary><strong>AWS::InternetMonitor</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_InternetMonitor.html">halaman resmi service</a></summary>
 
 - [`AWS::InternetMonitor::Monitor`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-internetmonitor-monitor.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Invoicing</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Invoicing.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Invoicing</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Invoicing.html">halaman resmi service</a></summary>
 
 - [`AWS::Invoicing::InvoiceUnit`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-invoicing-invoiceunit.html)
 - [`AWS::Invoicing::ProcurementPortalPreference`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-invoicing-procurementportalpreference.html)
@@ -3455,7 +3466,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::IoT</strong> — 33 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoT.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IoT</strong> - 33 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoT.html">halaman resmi service</a></summary>
 
 - [`AWS::IoT::AccountAuditConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iot-accountauditconfiguration.html)
 - [`AWS::IoT::Authorizer`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iot-authorizer.html)
@@ -3494,7 +3505,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::IoTAnalytics</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTAnalytics.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IoTAnalytics</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTAnalytics.html">halaman resmi service</a></summary>
 
 - [`AWS::IoTAnalytics::Channel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotanalytics-channel.html)
 - [`AWS::IoTAnalytics::Dataset`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotanalytics-dataset.html)
@@ -3504,14 +3515,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::IoTCoreDeviceAdvisor</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTCoreDeviceAdvisor.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IoTCoreDeviceAdvisor</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTCoreDeviceAdvisor.html">halaman resmi service</a></summary>
 
 - [`AWS::IoTCoreDeviceAdvisor::SuiteDefinition`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotcoredeviceadvisor-suitedefinition.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::IoTFleetWise</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTFleetWise.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IoTFleetWise</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTFleetWise.html">halaman resmi service</a></summary>
 
 - [`AWS::IoTFleetWise::Campaign`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotfleetwise-campaign.html)
 - [`AWS::IoTFleetWise::DecoderManifest`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotfleetwise-decodermanifest.html)
@@ -3524,7 +3535,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::IoTManagedIntegrations</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTManagedIntegrations.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IoTManagedIntegrations</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTManagedIntegrations.html">halaman resmi service</a></summary>
 
 - [`AWS::IoTManagedIntegrations::AccountAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotmanagedintegrations-accountassociation.html)
 - [`AWS::IoTManagedIntegrations::CloudConnector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotmanagedintegrations-cloudconnector.html)
@@ -3536,14 +3547,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::IoTSecureTunneling</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTSecureTunneling.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IoTSecureTunneling</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTSecureTunneling.html">halaman resmi service</a></summary>
 
 - [`AWS::IoTSecureTunneling::Tunnel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotsecuretunneling-tunnel.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::IoTSiteWise</strong> — 13 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTSiteWise.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IoTSiteWise</strong> - 13 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTSiteWise.html">halaman resmi service</a></summary>
 
 - [`AWS::IoTSiteWise::AccessPolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotsitewise-accesspolicy.html)
 - [`AWS::IoTSiteWise::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotsitewise-application.html)
@@ -3562,14 +3573,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::IoTThingsGraph</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTThingsGraph.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IoTThingsGraph</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTThingsGraph.html">halaman resmi service</a></summary>
 
 - [`AWS::IoTThingsGraph::FlowTemplate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotthingsgraph-flowtemplate.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::IoTTwinMaker</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTTwinMaker.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IoTTwinMaker</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTTwinMaker.html">halaman resmi service</a></summary>
 
 - [`AWS::IoTTwinMaker::ComponentType`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iottwinmaker-componenttype.html)
 - [`AWS::IoTTwinMaker::Entity`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iottwinmaker-entity.html)
@@ -3580,7 +3591,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::IoTWireless</strong> — 11 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTWireless.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IoTWireless</strong> - 11 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IoTWireless.html">halaman resmi service</a></summary>
 
 - [`AWS::IoTWireless::Destination`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotwireless-destination.html)
 - [`AWS::IoTWireless::DeviceProfile`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iotwireless-deviceprofile.html)
@@ -3597,7 +3608,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::IVS</strong> — 11 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IVS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IVS</strong> - 11 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IVS.html">halaman resmi service</a></summary>
 
 - [`AWS::IVS::AdConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ivs-adconfiguration.html)
 - [`AWS::IVS::Channel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ivs-channel.html)
@@ -3614,7 +3625,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::IVSChat</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IVSChat.html">halaman resmi service</a></summary>
+<summary><strong>AWS::IVSChat</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_IVSChat.html">halaman resmi service</a></summary>
 
 - [`AWS::IVSChat::LoggingConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ivschat-loggingconfiguration.html)
 - [`AWS::IVSChat::Room`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ivschat-room.html)
@@ -3622,7 +3633,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::KafkaConnect</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KafkaConnect.html">halaman resmi service</a></summary>
+<summary><strong>AWS::KafkaConnect</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KafkaConnect.html">halaman resmi service</a></summary>
 
 - [`AWS::KafkaConnect::Connector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kafkaconnect-connector.html)
 - [`AWS::KafkaConnect::CustomPlugin`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kafkaconnect-customplugin.html)
@@ -3631,7 +3642,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Kendra</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Kendra.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Kendra</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Kendra.html">halaman resmi service</a></summary>
 
 - [`AWS::Kendra::DataSource`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kendra-datasource.html)
 - [`AWS::Kendra::Faq`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kendra-faq.html)
@@ -3643,14 +3654,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::KendraRanking</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KendraRanking.html">halaman resmi service</a></summary>
+<summary><strong>AWS::KendraRanking</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KendraRanking.html">halaman resmi service</a></summary>
 
 - [`AWS::KendraRanking::ExecutionPlan`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kendraranking-executionplan.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Kinesis</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Kinesis.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Kinesis</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Kinesis.html">halaman resmi service</a></summary>
 
 - [`AWS::Kinesis::Channel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kinesis-channel.html)
 - [`AWS::Kinesis::Queue`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kinesis-queue.html)
@@ -3661,7 +3672,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::KinesisAnalytics</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KinesisAnalytics.html">halaman resmi service</a></summary>
+<summary><strong>AWS::KinesisAnalytics</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KinesisAnalytics.html">halaman resmi service</a></summary>
 
 - [`AWS::KinesisAnalytics::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kinesisanalytics-application.html)
 - [`AWS::KinesisAnalytics::ApplicationOutput`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kinesisanalytics-applicationoutput.html)
@@ -3670,7 +3681,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::KinesisAnalyticsV2</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KinesisAnalyticsV2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::KinesisAnalyticsV2</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KinesisAnalyticsV2.html">halaman resmi service</a></summary>
 
 - [`AWS::KinesisAnalyticsV2::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kinesisanalyticsv2-application.html)
 - [`AWS::KinesisAnalyticsV2::ApplicationCloudWatchLoggingOption`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kinesisanalyticsv2-applicationcloudwatchloggingoption.html)
@@ -3681,14 +3692,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::KinesisFirehose</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KinesisFirehose.html">halaman resmi service</a></summary>
+<summary><strong>AWS::KinesisFirehose</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KinesisFirehose.html">halaman resmi service</a></summary>
 
 - [`AWS::KinesisFirehose::DeliveryStream`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kinesisfirehose-deliverystream.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::KinesisVideo</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KinesisVideo.html">halaman resmi service</a></summary>
+<summary><strong>AWS::KinesisVideo</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KinesisVideo.html">halaman resmi service</a></summary>
 
 - [`AWS::KinesisVideo::SignalingChannel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kinesisvideo-signalingchannel.html)
 - [`AWS::KinesisVideo::Stream`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kinesisvideo-stream.html)
@@ -3696,7 +3707,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::KMS</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KMS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::KMS</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_KMS.html">halaman resmi service</a></summary>
 
 - [`AWS::KMS::Alias`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kms-alias.html)
 - [`AWS::KMS::Key`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kms-key.html)
@@ -3705,7 +3716,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::LakeFormation</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LakeFormation.html">halaman resmi service</a></summary>
+<summary><strong>AWS::LakeFormation</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LakeFormation.html">halaman resmi service</a></summary>
 
 - [`AWS::LakeFormation::DataCellsFilter`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lakeformation-datacellsfilter.html)
 - [`AWS::LakeFormation::DataLakeSettings`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lakeformation-datalakesettings.html)
@@ -3718,7 +3729,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Lambda</strong> — 21 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Lambda.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Lambda</strong> - 21 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Lambda.html">halaman resmi service</a></summary>
 
 - [`AWS::Lambda::Alias`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lambda-alias.html)
 - [`AWS::Lambda::CapacityProvider`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lambda-capacityprovider.html)
@@ -3745,14 +3756,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::LaunchWizard</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LaunchWizard.html">halaman resmi service</a></summary>
+<summary><strong>AWS::LaunchWizard</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LaunchWizard.html">halaman resmi service</a></summary>
 
 - [`AWS::LaunchWizard::Deployment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-launchwizard-deployment.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Lex</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Lex.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Lex</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Lex.html">halaman resmi service</a></summary>
 
 - [`AWS::Lex::Bot`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lex-bot.html)
 - [`AWS::Lex::BotAlias`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lex-botalias.html)
@@ -3762,7 +3773,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::LicenseManager</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LicenseManager.html">halaman resmi service</a></summary>
+<summary><strong>AWS::LicenseManager</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LicenseManager.html">halaman resmi service</a></summary>
 
 - [`AWS::LicenseManager::Grant`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-licensemanager-grant.html)
 - [`AWS::LicenseManager::License`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-licensemanager-license.html)
@@ -3774,21 +3785,21 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::LicenseManagerLinuxSubscriptions</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LicenseManagerLinuxSubscriptions.html">halaman resmi service</a></summary>
+<summary><strong>AWS::LicenseManagerLinuxSubscriptions</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LicenseManagerLinuxSubscriptions.html">halaman resmi service</a></summary>
 
 - [`AWS::LicenseManagerLinuxSubscriptions::SubscriptionProvider`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-licensemanagerlinuxsubscriptions-subscriptionprovider.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::LicenseManagerUserSubscriptions</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LicenseManagerUserSubscriptions.html">halaman resmi service</a></summary>
+<summary><strong>AWS::LicenseManagerUserSubscriptions</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LicenseManagerUserSubscriptions.html">halaman resmi service</a></summary>
 
 - [`AWS::LicenseManagerUserSubscriptions::LicenseServerEndpoint`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-licensemanagerusersubscriptions-licenseserverendpoint.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Lightsail</strong> — 17 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Lightsail.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Lightsail</strong> - 17 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Lightsail.html">halaman resmi service</a></summary>
 
 - [`AWS::Lightsail::Alarm`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lightsail-alarm.html)
 - [`AWS::Lightsail::Bucket`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lightsail-bucket.html)
@@ -3811,7 +3822,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Location</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Location.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Location</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Location.html">halaman resmi service</a></summary>
 
 - [`AWS::Location::APIKey`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-location-apikey.html)
 - [`AWS::Location::GeofenceCollection`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-location-geofencecollection.html)
@@ -3824,7 +3835,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Logs</strong> — 16 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Logs.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Logs</strong> - 16 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Logs.html">halaman resmi service</a></summary>
 
 - [`AWS::Logs::AccountPolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-logs-accountpolicy.html)
 - [`AWS::Logs::Delivery`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-logs-delivery.html)
@@ -3846,14 +3857,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::LookoutEquipment</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LookoutEquipment.html">halaman resmi service</a></summary>
+<summary><strong>AWS::LookoutEquipment</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_LookoutEquipment.html">halaman resmi service</a></summary>
 
 - [`AWS::LookoutEquipment::InferenceScheduler`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lookoutequipment-inferencescheduler.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::M2</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_M2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::M2</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_M2.html">halaman resmi service</a></summary>
 
 - [`AWS::M2::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-m2-application.html)
 - [`AWS::M2::Deployment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-m2-deployment.html)
@@ -3862,7 +3873,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Macie</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Macie.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Macie</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Macie.html">halaman resmi service</a></summary>
 
 - [`AWS::Macie::AllowList`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-macie-allowlist.html)
 - [`AWS::Macie::CustomDataIdentifier`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-macie-customdataidentifier.html)
@@ -3873,7 +3884,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ManagedBlockchain</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ManagedBlockchain.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ManagedBlockchain</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ManagedBlockchain.html">halaman resmi service</a></summary>
 
 - [`AWS::ManagedBlockchain::Accessor`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-managedblockchain-accessor.html)
 - [`AWS::ManagedBlockchain::Member`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-managedblockchain-member.html)
@@ -3882,7 +3893,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::MediaConnect</strong> — 15 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaConnect.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MediaConnect</strong> - 15 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaConnect.html">halaman resmi service</a></summary>
 
 - [`AWS::MediaConnect::Bridge`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediaconnect-bridge.html)
 - [`AWS::MediaConnect::BridgeOutput`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediaconnect-bridgeoutput.html)
@@ -3903,7 +3914,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::MediaConvert</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaConvert.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MediaConvert</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaConvert.html">halaman resmi service</a></summary>
 
 - [`AWS::MediaConvert::CertificateAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediaconvert-certificateassociation.html)
 - [`AWS::MediaConvert::JobTemplate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediaconvert-jobtemplate.html)
@@ -3913,7 +3924,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::MediaLive</strong> — 15 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaLive.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MediaLive</strong> - 15 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaLive.html">halaman resmi service</a></summary>
 
 - [`AWS::MediaLive::Channel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-medialive-channel.html)
 - [`AWS::MediaLive::ChannelPlacementGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-medialive-channelplacementgroup.html)
@@ -3934,7 +3945,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::MediaPackage</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaPackage.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MediaPackage</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaPackage.html">halaman resmi service</a></summary>
 
 - [`AWS::MediaPackage::Asset`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediapackage-asset.html)
 - [`AWS::MediaPackage::Channel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediapackage-channel.html)
@@ -3945,7 +3956,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::MediaPackageV2</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaPackageV2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MediaPackageV2</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaPackageV2.html">halaman resmi service</a></summary>
 
 - [`AWS::MediaPackageV2::Channel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediapackagev2-channel.html)
 - [`AWS::MediaPackageV2::ChannelGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediapackagev2-channelgroup.html)
@@ -3956,14 +3967,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::MediaStore</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaStore.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MediaStore</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaStore.html">halaman resmi service</a></summary>
 
 - [`AWS::MediaStore::Container`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediastore-container.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::MediaTailor</strong> — 9 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaTailor.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MediaTailor</strong> - 9 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MediaTailor.html">halaman resmi service</a></summary>
 
 - [`AWS::MediaTailor::Channel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediatailor-channel.html)
 - [`AWS::MediaTailor::ChannelPolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediatailor-channelpolicy.html)
@@ -3978,7 +3989,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::MemoryDB</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MemoryDB.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MemoryDB</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MemoryDB.html">halaman resmi service</a></summary>
 
 - [`AWS::MemoryDB::ACL`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-memorydb-acl.html)
 - [`AWS::MemoryDB::Cluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-memorydb-cluster.html)
@@ -3991,7 +4002,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::MGN</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MGN.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MGN</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MGN.html">halaman resmi service</a></summary>
 
 - [`AWS::MGN::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mgn-application.html)
 - [`AWS::MGN::Connector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mgn-connector.html)
@@ -4003,7 +4014,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::MPA</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MPA.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MPA</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MPA.html">halaman resmi service</a></summary>
 
 - [`AWS::MPA::ApprovalTeam`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mpa-approvalteam.html)
 - [`AWS::MPA::IdentitySource`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mpa-identitysource.html)
@@ -4011,7 +4022,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::MSK</strong> — 9 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MSK.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MSK</strong> - 9 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MSK.html">halaman resmi service</a></summary>
 
 - [`AWS::MSK::BatchScramSecret`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-msk-batchscramsecret.html)
 - [`AWS::MSK::Channel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-msk-channel.html)
@@ -4026,21 +4037,21 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::MWAA</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MWAA.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MWAA</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MWAA.html">halaman resmi service</a></summary>
 
 - [`AWS::MWAA::Environment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mwaa-environment.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::MWAAServerless</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MWAAServerless.html">halaman resmi service</a></summary>
+<summary><strong>AWS::MWAAServerless</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_MWAAServerless.html">halaman resmi service</a></summary>
 
 - [`AWS::MWAAServerless::Workflow`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mwaaserverless-workflow.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Neptune</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Neptune.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Neptune</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Neptune.html">halaman resmi service</a></summary>
 
 - [`AWS::Neptune::DBCluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-neptune-dbcluster.html)
 - [`AWS::Neptune::DBClusterParameterGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-neptune-dbclusterparametergroup.html)
@@ -4053,7 +4064,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::NeptuneGraph</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NeptuneGraph.html">halaman resmi service</a></summary>
+<summary><strong>AWS::NeptuneGraph</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NeptuneGraph.html">halaman resmi service</a></summary>
 
 - [`AWS::NeptuneGraph::Graph`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-neptunegraph-graph.html)
 - [`AWS::NeptuneGraph::GraphSnapshot`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-neptunegraph-graphsnapshot.html)
@@ -4062,7 +4073,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::NetworkFirewall</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NetworkFirewall.html">halaman resmi service</a></summary>
+<summary><strong>AWS::NetworkFirewall</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NetworkFirewall.html">halaman resmi service</a></summary>
 
 - [`AWS::NetworkFirewall::ContainerAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-networkfirewall-containerassociation.html)
 - [`AWS::NetworkFirewall::Firewall`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-networkfirewall-firewall.html)
@@ -4075,7 +4086,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::NetworkFlowMonitor</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NetworkFlowMonitor.html">halaman resmi service</a></summary>
+<summary><strong>AWS::NetworkFlowMonitor</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NetworkFlowMonitor.html">halaman resmi service</a></summary>
 
 - [`AWS::NetworkFlowMonitor::Monitor`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-networkflowmonitor-monitor.html)
 - [`AWS::NetworkFlowMonitor::PerformanceMonitor`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-networkflowmonitor-performancemonitor.html)
@@ -4084,7 +4095,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::NetworkManager</strong> — 21 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NetworkManager.html">halaman resmi service</a></summary>
+<summary><strong>AWS::NetworkManager</strong> - 21 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NetworkManager.html">halaman resmi service</a></summary>
 
 - [`AWS::NetworkManager::ConnectAttachment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-networkmanager-connectattachment.html)
 - [`AWS::NetworkManager::ConnectPeer`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-networkmanager-connectpeer.html)
@@ -4111,7 +4122,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::NetworkMonitor</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NetworkMonitor.html">halaman resmi service</a></summary>
+<summary><strong>AWS::NetworkMonitor</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NetworkMonitor.html">halaman resmi service</a></summary>
 
 - [`AWS::NetworkMonitor::Monitor`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-networkmonitor-monitor.html)
 - [`AWS::NetworkMonitor::Probe`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-networkmonitor-probe.html)
@@ -4119,7 +4130,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::NetworkSecurityManager</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NetworkSecurityManager.html">halaman resmi service</a></summary>
+<summary><strong>AWS::NetworkSecurityManager</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NetworkSecurityManager.html">halaman resmi service</a></summary>
 
 - [`AWS::NetworkSecurityManager::Deployment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-networksecuritymanager-deployment.html)
 - [`AWS::NetworkSecurityManager::Policy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-networksecuritymanager-policy.html)
@@ -4130,14 +4141,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::NimbleStudio</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NimbleStudio.html">halaman resmi service</a></summary>
+<summary><strong>AWS::NimbleStudio</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NimbleStudio.html">halaman resmi service</a></summary>
 
 - [`AWS::NimbleStudio::Studio`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-nimblestudio-studio.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Notifications</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Notifications.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Notifications</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Notifications.html">halaman resmi service</a></summary>
 
 - [`AWS::Notifications::ChannelAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-notifications-channelassociation.html)
 - [`AWS::Notifications::EventRule`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-notifications-eventrule.html)
@@ -4150,21 +4161,21 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::NotificationsContacts</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NotificationsContacts.html">halaman resmi service</a></summary>
+<summary><strong>AWS::NotificationsContacts</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NotificationsContacts.html">halaman resmi service</a></summary>
 
 - [`AWS::NotificationsContacts::EmailContact`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-notificationscontacts-emailcontact.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::NovaAct</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NovaAct.html">halaman resmi service</a></summary>
+<summary><strong>AWS::NovaAct</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_NovaAct.html">halaman resmi service</a></summary>
 
 - [`AWS::NovaAct::WorkflowDefinition`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-novaact-workflowdefinition.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Oam</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Oam.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Oam</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Oam.html">halaman resmi service</a></summary>
 
 - [`AWS::Oam::Link`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-oam-link.html)
 - [`AWS::Oam::Sink`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-oam-sink.html)
@@ -4172,7 +4183,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ObservabilityAdmin</strong> — 8 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ObservabilityAdmin.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ObservabilityAdmin</strong> - 8 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ObservabilityAdmin.html">halaman resmi service</a></summary>
 
 - [`AWS::ObservabilityAdmin::Connector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-observabilityadmin-connector.html)
 - [`AWS::ObservabilityAdmin::DatasetIntegration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-observabilityadmin-datasetintegration.html)
@@ -4186,7 +4197,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ODB</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ODB.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ODB</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ODB.html">halaman resmi service</a></summary>
 
 - [`AWS::ODB::AutonomousDatabase`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-odb-autonomousdatabase.html)
 - [`AWS::ODB::AutonomousDatabaseBackup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-odb-autonomousdatabasebackup.html)
@@ -4199,7 +4210,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Omics</strong> — 9 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Omics.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Omics</strong> - 9 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Omics.html">halaman resmi service</a></summary>
 
 - [`AWS::Omics::AnnotationStore`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-omics-annotationstore.html)
 - [`AWS::Omics::Configuration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-omics-configuration.html)
@@ -4214,21 +4225,21 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::OpenSearch</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OpenSearch.html">halaman resmi service</a></summary>
+<summary><strong>AWS::OpenSearch</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OpenSearch.html">halaman resmi service</a></summary>
 
 - [`AWS::OpenSearch::DataSource`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-opensearch-datasource.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::OpenSearchMemory</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OpenSearchMemory.html">halaman resmi service</a></summary>
+<summary><strong>AWS::OpenSearchMemory</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OpenSearchMemory.html">halaman resmi service</a></summary>
 
 - [`AWS::OpenSearchMemory::Space`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-opensearchmemory-space.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::OpenSearchServerless</strong> — 9 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OpenSearchServerless.html">halaman resmi service</a></summary>
+<summary><strong>AWS::OpenSearchServerless</strong> - 9 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OpenSearchServerless.html">halaman resmi service</a></summary>
 
 - [`AWS::OpenSearchServerless::AccessPolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-opensearchserverless-accesspolicy.html)
 - [`AWS::OpenSearchServerless::Collection`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-opensearchserverless-collection.html)
@@ -4243,7 +4254,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::OpenSearchService</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OpenSearchService.html">halaman resmi service</a></summary>
+<summary><strong>AWS::OpenSearchService</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OpenSearchService.html">halaman resmi service</a></summary>
 
 - [`AWS::OpenSearchService::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-opensearchservice-application.html)
 - [`AWS::OpenSearchService::Domain`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-opensearchservice-domain.html)
@@ -4252,7 +4263,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::OpsWorks</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OpsWorks.html">halaman resmi service</a></summary>
+<summary><strong>AWS::OpsWorks</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OpsWorks.html">halaman resmi service</a></summary>
 
 - [`AWS::OpsWorks::App`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-opsworks-app.html)
 - [`AWS::OpsWorks::ElasticLoadBalancerAttachment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-opsworks-elasticloadbalancerattachment.html)
@@ -4265,7 +4276,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Organizations</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Organizations.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Organizations</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Organizations.html">halaman resmi service</a></summary>
 
 - [`AWS::Organizations::Account`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-organizations-account.html)
 - [`AWS::Organizations::Organization`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-organizations-organization.html)
@@ -4276,7 +4287,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::OSIS</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OSIS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::OSIS</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_OSIS.html">halaman resmi service</a></summary>
 
 - [`AWS::OSIS::Pipeline`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-osis-pipeline.html)
 - [`AWS::OSIS::PipelineEndpoint`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-osis-pipelineendpoint.html)
@@ -4284,7 +4295,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Outposts</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Outposts.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Outposts</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Outposts.html">halaman resmi service</a></summary>
 
 - [`AWS::Outposts::Outpost`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-outposts-outpost.html)
 - [`AWS::Outposts::Site`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-outposts-site.html)
@@ -4292,7 +4303,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Panorama</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Panorama.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Panorama</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Panorama.html">halaman resmi service</a></summary>
 
 - [`AWS::Panorama::ApplicationInstance`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-panorama-applicationinstance.html)
 - [`AWS::Panorama::Package`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-panorama-package.html)
@@ -4301,7 +4312,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::PaymentCryptography</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PaymentCryptography.html">halaman resmi service</a></summary>
+<summary><strong>AWS::PaymentCryptography</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PaymentCryptography.html">halaman resmi service</a></summary>
 
 - [`AWS::PaymentCryptography::Alias`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-paymentcryptography-alias.html)
 - [`AWS::PaymentCryptography::Key`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-paymentcryptography-key.html)
@@ -4309,7 +4320,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::PCAConnectorAD</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PCAConnectorAD.html">halaman resmi service</a></summary>
+<summary><strong>AWS::PCAConnectorAD</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PCAConnectorAD.html">halaman resmi service</a></summary>
 
 - [`AWS::PCAConnectorAD::Connector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pcaconnectorad-connector.html)
 - [`AWS::PCAConnectorAD::DirectoryRegistration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pcaconnectorad-directoryregistration.html)
@@ -4320,7 +4331,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::PCAConnectorSCEP</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PCAConnectorSCEP.html">halaman resmi service</a></summary>
+<summary><strong>AWS::PCAConnectorSCEP</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PCAConnectorSCEP.html">halaman resmi service</a></summary>
 
 - [`AWS::PCAConnectorSCEP::Challenge`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pcaconnectorscep-challenge.html)
 - [`AWS::PCAConnectorSCEP::Connector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pcaconnectorscep-connector.html)
@@ -4328,7 +4339,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::PCS</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PCS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::PCS</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PCS.html">halaman resmi service</a></summary>
 
 - [`AWS::PCS::Cluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pcs-cluster.html)
 - [`AWS::PCS::ComputeNodeGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pcs-computenodegroup.html)
@@ -4337,7 +4348,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Personalize</strong> — 9 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Personalize.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Personalize</strong> - 9 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Personalize.html">halaman resmi service</a></summary>
 
 - [`AWS::Personalize::Campaign`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-personalize-campaign.html)
 - [`AWS::Personalize::Dataset`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-personalize-dataset.html)
@@ -4352,14 +4363,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::PI</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PI.html">halaman resmi service</a></summary>
+<summary><strong>AWS::PI</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PI.html">halaman resmi service</a></summary>
 
 - [`AWS::PI::PerfReports`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pi-perfreports.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Pinpoint</strong> — 19 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Pinpoint.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Pinpoint</strong> - 19 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Pinpoint.html">halaman resmi service</a></summary>
 
 - [`AWS::Pinpoint::ADMChannel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-admchannel.html)
 - [`AWS::Pinpoint::APNSChannel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-apnschannel.html)
@@ -4384,7 +4395,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::PinpointEmail</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PinpointEmail.html">halaman resmi service</a></summary>
+<summary><strong>AWS::PinpointEmail</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PinpointEmail.html">halaman resmi service</a></summary>
 
 - [`AWS::PinpointEmail::ConfigurationSet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpointemail-configurationset.html)
 - [`AWS::PinpointEmail::ConfigurationSetEventDestination`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpointemail-configurationseteventdestination.html)
@@ -4394,28 +4405,28 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Pipes</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Pipes.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Pipes</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Pipes.html">halaman resmi service</a></summary>
 
 - [`AWS::Pipes::Pipe`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pipes-pipe.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Polly</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Polly.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Polly</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Polly.html">halaman resmi service</a></summary>
 
 - [`AWS::Polly::Lexicon`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-polly-lexicon.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::PricingPlanManager</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PricingPlanManager.html">halaman resmi service</a></summary>
+<summary><strong>AWS::PricingPlanManager</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_PricingPlanManager.html">halaman resmi service</a></summary>
 
 - [`AWS::PricingPlanManager::Subscription`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pricingplanmanager-subscription.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Proton</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Proton.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Proton</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Proton.html">halaman resmi service</a></summary>
 
 - [`AWS::Proton::EnvironmentAccountConnection`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-proton-environmentaccountconnection.html)
 - [`AWS::Proton::EnvironmentTemplate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-proton-environmenttemplate.html)
@@ -4424,7 +4435,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::QBusiness</strong> — 8 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_QBusiness.html">halaman resmi service</a></summary>
+<summary><strong>AWS::QBusiness</strong> - 8 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_QBusiness.html">halaman resmi service</a></summary>
 
 - [`AWS::QBusiness::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-qbusiness-application.html)
 - [`AWS::QBusiness::DataAccessor`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-qbusiness-dataaccessor.html)
@@ -4438,7 +4449,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::QLDB</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_QLDB.html">halaman resmi service</a></summary>
+<summary><strong>AWS::QLDB</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_QLDB.html">halaman resmi service</a></summary>
 
 - [`AWS::QLDB::Ledger`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-qldb-ledger.html)
 - [`AWS::QLDB::Stream`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-qldb-stream.html)
@@ -4446,7 +4457,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::QuickSight</strong> — 26 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_QuickSight.html">halaman resmi service</a></summary>
+<summary><strong>AWS::QuickSight</strong> - 26 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_QuickSight.html">halaman resmi service</a></summary>
 
 - [`AWS::QuickSight::Account`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-quicksight-account.html)
 - [`AWS::QuickSight::ActionConnector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-quicksight-actionconnector.html)
@@ -4478,7 +4489,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::RAM</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RAM.html">halaman resmi service</a></summary>
+<summary><strong>AWS::RAM</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RAM.html">halaman resmi service</a></summary>
 
 - [`AWS::RAM::Permission`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ram-permission.html)
 - [`AWS::RAM::PermissionAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ram-permissionassociation.html)
@@ -4490,14 +4501,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Rbin</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Rbin.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Rbin</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Rbin.html">halaman resmi service</a></summary>
 
 - [`AWS::Rbin::Rule`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-rbin-rule.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::RDS</strong> — 20 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RDS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::RDS</strong> - 20 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RDS.html">halaman resmi service</a></summary>
 
 - [`AWS::RDS::ClusterSnapshot`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-rds-clustersnapshot.html)
 - [`AWS::RDS::CustomDBEngineVersion`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-rds-customdbengineversion.html)
@@ -4523,7 +4534,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Redshift</strong> — 16 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Redshift.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Redshift</strong> - 16 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Redshift.html">halaman resmi service</a></summary>
 
 - [`AWS::Redshift::Cluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-redshift-cluster.html)
 - [`AWS::Redshift::ClusterParameterGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-redshift-clusterparametergroup.html)
@@ -4545,7 +4556,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::RedshiftServerless</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RedshiftServerless.html">halaman resmi service</a></summary>
+<summary><strong>AWS::RedshiftServerless</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RedshiftServerless.html">halaman resmi service</a></summary>
 
 - [`AWS::RedshiftServerless::ExpressConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-redshiftserverless-expressconfiguration.html)
 - [`AWS::RedshiftServerless::Namespace`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-redshiftserverless-namespace.html)
@@ -4555,7 +4566,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::RefactorSpaces</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RefactorSpaces.html">halaman resmi service</a></summary>
+<summary><strong>AWS::RefactorSpaces</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RefactorSpaces.html">halaman resmi service</a></summary>
 
 - [`AWS::RefactorSpaces::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-refactorspaces-application.html)
 - [`AWS::RefactorSpaces::Environment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-refactorspaces-environment.html)
@@ -4565,7 +4576,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Rekognition</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Rekognition.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Rekognition</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Rekognition.html">halaman resmi service</a></summary>
 
 - [`AWS::Rekognition::Collection`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-rekognition-collection.html)
 - [`AWS::Rekognition::Dataset`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-rekognition-dataset.html)
@@ -4575,7 +4586,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ResilienceHub</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ResilienceHub.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ResilienceHub</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ResilienceHub.html">halaman resmi service</a></summary>
 
 - [`AWS::ResilienceHub::App`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-resiliencehub-app.html)
 - [`AWS::ResilienceHub::ResiliencyPolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-resiliencehub-resiliencypolicy.html)
@@ -4583,7 +4594,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ResilienceHubV2</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ResilienceHubV2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ResilienceHubV2</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ResilienceHubV2.html">halaman resmi service</a></summary>
 
 - [`AWS::ResilienceHubV2::Policy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-resiliencehubv2-policy.html)
 - [`AWS::ResilienceHubV2::Service`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-resiliencehubv2-service.html)
@@ -4595,7 +4606,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ResourceExplorer2</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ResourceExplorer2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ResourceExplorer2</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ResourceExplorer2.html">halaman resmi service</a></summary>
 
 - [`AWS::ResourceExplorer2::DefaultViewAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-resourceexplorer2-defaultviewassociation.html)
 - [`AWS::ResourceExplorer2::Index`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-resourceexplorer2-index.html)
@@ -4604,7 +4615,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ResourceGroups</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ResourceGroups.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ResourceGroups</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ResourceGroups.html">halaman resmi service</a></summary>
 
 - [`AWS::ResourceGroups::Group`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-resourcegroups-group.html)
 - [`AWS::ResourceGroups::TagSyncTask`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-resourcegroups-tagsynctask.html)
@@ -4612,7 +4623,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::RoboMaker</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RoboMaker.html">halaman resmi service</a></summary>
+<summary><strong>AWS::RoboMaker</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RoboMaker.html">halaman resmi service</a></summary>
 
 - [`AWS::RoboMaker::Fleet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-robomaker-fleet.html)
 - [`AWS::RoboMaker::Robot`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-robomaker-robot.html)
@@ -4624,7 +4635,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::RolesAnywhere</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RolesAnywhere.html">halaman resmi service</a></summary>
+<summary><strong>AWS::RolesAnywhere</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RolesAnywhere.html">halaman resmi service</a></summary>
 
 - [`AWS::RolesAnywhere::CRL`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-rolesanywhere-crl.html)
 - [`AWS::RolesAnywhere::Profile`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-rolesanywhere-profile.html)
@@ -4633,7 +4644,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Route53</strong> — 13 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Route53</strong> - 13 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53.html">halaman resmi service</a></summary>
 
 - [`AWS::Route53::CidrCollection`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53-cidrcollection.html)
 - [`AWS::Route53::DNSSEC`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53-dnssec.html)
@@ -4652,7 +4663,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Route53GlobalResolver</strong> — 8 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53GlobalResolver.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Route53GlobalResolver</strong> - 8 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53GlobalResolver.html">halaman resmi service</a></summary>
 
 - [`AWS::Route53GlobalResolver::AccessSource`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53globalresolver-accesssource.html)
 - [`AWS::Route53GlobalResolver::AccessToken`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53globalresolver-accesstoken.html)
@@ -4666,7 +4677,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Route53Profiles</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53Profiles.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Route53Profiles</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53Profiles.html">halaman resmi service</a></summary>
 
 - [`AWS::Route53Profiles::Profile`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53profiles-profile.html)
 - [`AWS::Route53Profiles::ProfileAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53profiles-profileassociation.html)
@@ -4675,7 +4686,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Route53RecoveryControl</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53RecoveryControl.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Route53RecoveryControl</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53RecoveryControl.html">halaman resmi service</a></summary>
 
 - [`AWS::Route53RecoveryControl::Cluster`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53recoverycontrol-cluster.html)
 - [`AWS::Route53RecoveryControl::ControlPanel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53recoverycontrol-controlpanel.html)
@@ -4685,7 +4696,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Route53RecoveryReadiness</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53RecoveryReadiness.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Route53RecoveryReadiness</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53RecoveryReadiness.html">halaman resmi service</a></summary>
 
 - [`AWS::Route53RecoveryReadiness::Cell`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53recoveryreadiness-cell.html)
 - [`AWS::Route53RecoveryReadiness::ReadinessCheck`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53recoveryreadiness-readinesscheck.html)
@@ -4695,7 +4706,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Route53Resolver</strong> — 12 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53Resolver.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Route53Resolver</strong> - 12 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Route53Resolver.html">halaman resmi service</a></summary>
 
 - [`AWS::Route53Resolver::FirewallConfig`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53resolver-firewallconfig.html)
 - [`AWS::Route53Resolver::FirewallDomainList`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53resolver-firewalldomainlist.html)
@@ -4713,7 +4724,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::RTBFabric</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RTBFabric.html">halaman resmi service</a></summary>
+<summary><strong>AWS::RTBFabric</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RTBFabric.html">halaman resmi service</a></summary>
 
 - [`AWS::RTBFabric::InboundExternalLink`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-rtbfabric-inboundexternallink.html)
 - [`AWS::RTBFabric::Link`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-rtbfabric-link.html)
@@ -4725,14 +4736,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::RUM</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RUM.html">halaman resmi service</a></summary>
+<summary><strong>AWS::RUM</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_RUM.html">halaman resmi service</a></summary>
 
 - [`AWS::RUM::AppMonitor`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-rum-appmonitor.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::S3</strong> — 10 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3.html">halaman resmi service</a></summary>
+<summary><strong>AWS::S3</strong> - 10 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3.html">halaman resmi service</a></summary>
 
 - [`AWS::S3::AccessGrant`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3-accessgrant.html)
 - [`AWS::S3::AccessGrantsInstance`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3-accessgrantsinstance.html)
@@ -4748,7 +4759,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::S3Express</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3Express.html">halaman resmi service</a></summary>
+<summary><strong>AWS::S3Express</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3Express.html">halaman resmi service</a></summary>
 
 - [`AWS::S3Express::AccessPoint`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3express-accesspoint.html)
 - [`AWS::S3Express::BucketPolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3express-bucketpolicy.html)
@@ -4757,7 +4768,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::S3Files</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3Files.html">halaman resmi service</a></summary>
+<summary><strong>AWS::S3Files</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3Files.html">halaman resmi service</a></summary>
 
 - [`AWS::S3Files::AccessPoint`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3files-accesspoint.html)
 - [`AWS::S3Files::FileSystem`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3files-filesystem.html)
@@ -4767,7 +4778,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::S3ObjectLambda</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3ObjectLambda.html">halaman resmi service</a></summary>
+<summary><strong>AWS::S3ObjectLambda</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3ObjectLambda.html">halaman resmi service</a></summary>
 
 - [`AWS::S3ObjectLambda::AccessPoint`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3objectlambda-accesspoint.html)
 - [`AWS::S3ObjectLambda::AccessPointPolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3objectlambda-accesspointpolicy.html)
@@ -4775,7 +4786,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::S3Outposts</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3Outposts.html">halaman resmi service</a></summary>
+<summary><strong>AWS::S3Outposts</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3Outposts.html">halaman resmi service</a></summary>
 
 - [`AWS::S3Outposts::AccessPoint`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3outposts-accesspoint.html)
 - [`AWS::S3Outposts::Bucket`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3outposts-bucket.html)
@@ -4785,7 +4796,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::S3Tables</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3Tables.html">halaman resmi service</a></summary>
+<summary><strong>AWS::S3Tables</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3Tables.html">halaman resmi service</a></summary>
 
 - [`AWS::S3Tables::Namespace`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3tables-namespace.html)
 - [`AWS::S3Tables::StorageLens`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3tables-storagelens.html)
@@ -4797,7 +4808,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::S3Vectors</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3Vectors.html">halaman resmi service</a></summary>
+<summary><strong>AWS::S3Vectors</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_S3Vectors.html">halaman resmi service</a></summary>
 
 - [`AWS::S3Vectors::Index`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3vectors-index.html)
 - [`AWS::S3Vectors::VectorBucket`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3vectors-vectorbucket.html)
@@ -4806,7 +4817,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SageMaker</strong> — 52 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SageMaker.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SageMaker</strong> - 52 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SageMaker.html">halaman resmi service</a></summary>
 
 - [`AWS::SageMaker::AIWorkloadConfig`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sagemaker-aiworkloadconfig.html)
 - [`AWS::SageMaker::Action`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sagemaker-action.html)
@@ -4864,7 +4875,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Scheduler</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Scheduler.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Scheduler</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Scheduler.html">halaman resmi service</a></summary>
 
 - [`AWS::Scheduler::Schedule`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-scheduler-schedule.html)
 - [`AWS::Scheduler::ScheduleGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-scheduler-schedulegroup.html)
@@ -4872,7 +4883,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SCN</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SCN.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SCN</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SCN.html">halaman resmi service</a></summary>
 
 - [`AWS::SCN::DataIntegrationFlow`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-scn-dataintegrationflow.html)
 - [`AWS::SCN::Dataset`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-scn-dataset.html)
@@ -4882,14 +4893,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SDB</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SDB.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SDB</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SDB.html">halaman resmi service</a></summary>
 
 - [`AWS::SDB::Domain`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sdb-domain.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::SecretsManager</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SecretsManager.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SecretsManager</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SecretsManager.html">halaman resmi service</a></summary>
 
 - [`AWS::SecretsManager::ResourcePolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-secretsmanager-resourcepolicy.html)
 - [`AWS::SecretsManager::RotationSchedule`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-secretsmanager-rotationschedule.html)
@@ -4899,7 +4910,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SecurityAgent</strong> — 8 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SecurityAgent.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SecurityAgent</strong> - 8 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SecurityAgent.html">halaman resmi service</a></summary>
 
 - [`AWS::SecurityAgent::AgentSpace`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-securityagent-agentspace.html)
 - [`AWS::SecurityAgent::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-securityagent-application.html)
@@ -4913,7 +4924,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SecurityHub</strong> — 17 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SecurityHub.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SecurityHub</strong> - 17 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SecurityHub.html">halaman resmi service</a></summary>
 
 - [`AWS::SecurityHub::ActionTarget`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-securityhub-actiontarget.html)
 - [`AWS::SecurityHub::AggregatorV2`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-securityhub-aggregatorv2.html)
@@ -4936,7 +4947,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SecurityLake</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SecurityLake.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SecurityLake</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SecurityLake.html">halaman resmi service</a></summary>
 
 - [`AWS::SecurityLake::AwsLogSource`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-securitylake-awslogsource.html)
 - [`AWS::SecurityLake::DataLake`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-securitylake-datalake.html)
@@ -4946,7 +4957,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Serverless</strong> — 14 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Serverless.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Serverless</strong> - 14 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Serverless.html">halaman resmi service</a></summary>
 
 - [`AWS::Serverless::Api`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-serverless-api.html)
 - [`AWS::Serverless::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-serverless-application.html)
@@ -4966,14 +4977,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ServerlessRepo</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ServerlessRepo.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ServerlessRepo</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ServerlessRepo.html">halaman resmi service</a></summary>
 
 - [`AWS::ServerlessRepo::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-serverlessrepo-application.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::ServiceCatalog</strong> — 16 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ServiceCatalog.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ServiceCatalog</strong> - 16 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ServiceCatalog.html">halaman resmi service</a></summary>
 
 - [`AWS::ServiceCatalog::AcceptedPortfolioShare`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-servicecatalog-acceptedportfolioshare.html)
 - [`AWS::ServiceCatalog::CloudFormationProduct`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-servicecatalog-cloudformationproduct.html)
@@ -4995,7 +5006,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ServiceCatalogAppRegistry</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ServiceCatalogAppRegistry.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ServiceCatalogAppRegistry</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ServiceCatalogAppRegistry.html">halaman resmi service</a></summary>
 
 - [`AWS::ServiceCatalogAppRegistry::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-servicecatalogappregistry-application.html)
 - [`AWS::ServiceCatalogAppRegistry::AttributeGroup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-servicecatalogappregistry-attributegroup.html)
@@ -5005,7 +5016,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::ServiceDiscovery</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ServiceDiscovery.html">halaman resmi service</a></summary>
+<summary><strong>AWS::ServiceDiscovery</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_ServiceDiscovery.html">halaman resmi service</a></summary>
 
 - [`AWS::ServiceDiscovery::HttpNamespace`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-servicediscovery-httpnamespace.html)
 - [`AWS::ServiceDiscovery::Instance`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-servicediscovery-instance.html)
@@ -5016,7 +5027,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SES</strong> — 22 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SES.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SES</strong> - 22 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SES.html">halaman resmi service</a></summary>
 
 - [`AWS::SES::ConfigurationSet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ses-configurationset.html)
 - [`AWS::SES::ConfigurationSetEventDestination`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ses-configurationseteventdestination.html)
@@ -5044,7 +5055,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Shield</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Shield.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Shield</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Shield.html">halaman resmi service</a></summary>
 
 - [`AWS::Shield::DRTAccess`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-shield-drtaccess.html)
 - [`AWS::Shield::ProactiveEngagement`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-shield-proactiveengagement.html)
@@ -5054,7 +5065,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Signer</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Signer.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Signer</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Signer.html">halaman resmi service</a></summary>
 
 - [`AWS::Signer::ProfilePermission`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-signer-profilepermission.html)
 - [`AWS::Signer::SigningProfile`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-signer-signingprofile.html)
@@ -5062,14 +5073,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SimSpaceWeaver</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SimSpaceWeaver.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SimSpaceWeaver</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SimSpaceWeaver.html">halaman resmi service</a></summary>
 
 - [`AWS::SimSpaceWeaver::Simulation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-simspaceweaver-simulation.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::SMSVOICE</strong> — 12 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SMSVOICE.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SMSVOICE</strong> - 12 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SMSVOICE.html">halaman resmi service</a></summary>
 
 - [`AWS::SMSVOICE::ConfigurationSet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-smsvoice-configurationset.html)
 - [`AWS::SMSVOICE::NotifyConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-smsvoice-notifyconfiguration.html)
@@ -5087,7 +5098,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SNS</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SNS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SNS</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SNS.html">halaman resmi service</a></summary>
 
 - [`AWS::SNS::Subscription`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sns-subscription.html)
 - [`AWS::SNS::Topic`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sns-topic.html)
@@ -5097,7 +5108,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SQS</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SQS.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SQS</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SQS.html">halaman resmi service</a></summary>
 
 - [`AWS::SQS::Queue`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sqs-queue.html)
 - [`AWS::SQS::QueueInlinePolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sqs-queueinlinepolicy.html)
@@ -5106,7 +5117,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SSM</strong> — 13 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSM.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SSM</strong> - 13 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSM.html">halaman resmi service</a></summary>
 
 - [`AWS::SSM::Association`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ssm-association.html)
 - [`AWS::SSM::CloudConnector`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ssm-cloudconnector.html)
@@ -5125,7 +5136,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SSMContacts</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSMContacts.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SSMContacts</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSMContacts.html">halaman resmi service</a></summary>
 
 - [`AWS::SSMContacts::Contact`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ssmcontacts-contact.html)
 - [`AWS::SSMContacts::ContactChannel`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ssmcontacts-contactchannel.html)
@@ -5135,14 +5146,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SSMGuiConnect</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSMGuiConnect.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SSMGuiConnect</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSMGuiConnect.html">halaman resmi service</a></summary>
 
 - [`AWS::SSMGuiConnect::Preferences`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ssmguiconnect-preferences.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::SSMIncidents</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSMIncidents.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SSMIncidents</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSMIncidents.html">halaman resmi service</a></summary>
 
 - [`AWS::SSMIncidents::ReplicationSet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ssmincidents-replicationset.html)
 - [`AWS::SSMIncidents::ResponsePlan`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ssmincidents-responseplan.html)
@@ -5150,7 +5161,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SSMQuickSetup</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSMQuickSetup.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SSMQuickSetup</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSMQuickSetup.html">halaman resmi service</a></summary>
 
 - [`AWS::SSMQuickSetup::ConfigurationManager`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ssmquicksetup-configurationmanager.html)
 - [`AWS::SSMQuickSetup::LifecycleAutomation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ssmquicksetup-lifecycleautomation.html)
@@ -5158,7 +5169,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SSO</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSO.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SSO</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SSO.html">halaman resmi service</a></summary>
 
 - [`AWS::SSO::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sso-application.html)
 - [`AWS::SSO::ApplicationAssignment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sso-applicationassignment.html)
@@ -5171,7 +5182,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::StepFunctions</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_StepFunctions.html">halaman resmi service</a></summary>
+<summary><strong>AWS::StepFunctions</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_StepFunctions.html">halaman resmi service</a></summary>
 
 - [`AWS::StepFunctions::Activity`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-stepfunctions-activity.html)
 - [`AWS::StepFunctions::StateMachine`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-stepfunctions-statemachine.html)
@@ -5181,7 +5192,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::StorageGateway</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_StorageGateway.html">halaman resmi service</a></summary>
+<summary><strong>AWS::StorageGateway</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_StorageGateway.html">halaman resmi service</a></summary>
 
 - [`AWS::StorageGateway::NFSFileShare`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-storagegateway-nfsfileshare.html)
 - [`AWS::StorageGateway::SMBFileShare`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-storagegateway-smbfileshare.html)
@@ -5192,7 +5203,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SupportApp</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SupportApp.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SupportApp</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SupportApp.html">halaman resmi service</a></summary>
 
 - [`AWS::SupportApp::AccountAlias`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-supportapp-accountalias.html)
 - [`AWS::SupportApp::SlackChannelConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-supportapp-slackchannelconfiguration.html)
@@ -5201,14 +5212,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SupportAuthZ</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SupportAuthZ.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SupportAuthZ</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SupportAuthZ.html">halaman resmi service</a></summary>
 
 - [`AWS::SupportAuthZ::SupportPermit`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-supportauthz-supportpermit.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Synthetics</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Synthetics.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Synthetics</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Synthetics.html">halaman resmi service</a></summary>
 
 - [`AWS::Synthetics::Canary`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-synthetics-canary.html)
 - [`AWS::Synthetics::Group`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-synthetics-group.html)
@@ -5216,21 +5227,21 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::SystemsManagerSAP</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SystemsManagerSAP.html">halaman resmi service</a></summary>
+<summary><strong>AWS::SystemsManagerSAP</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_SystemsManagerSAP.html">halaman resmi service</a></summary>
 
 - [`AWS::SystemsManagerSAP::Application`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-systemsmanagersap-application.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Textract</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Textract.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Textract</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Textract.html">halaman resmi service</a></summary>
 
 - [`AWS::Textract::Adapter`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-textract-adapter.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Timestream</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Timestream.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Timestream</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Timestream.html">halaman resmi service</a></summary>
 
 - [`AWS::Timestream::Database`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-timestream-database.html)
 - [`AWS::Timestream::InfluxDBBackup`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-timestream-influxdbbackup.html)
@@ -5242,7 +5253,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Transcribe</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Transcribe.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Transcribe</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Transcribe.html">halaman resmi service</a></summary>
 
 - [`AWS::Transcribe::CallAnalyticsCategory`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-transcribe-callanalyticscategory.html)
 - [`AWS::Transcribe::MedicalVocabulary`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-transcribe-medicalvocabulary.html)
@@ -5252,7 +5263,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Transfer</strong> — 9 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Transfer.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Transfer</strong> - 9 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Transfer.html">halaman resmi service</a></summary>
 
 - [`AWS::Transfer::Agreement`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-transfer-agreement.html)
 - [`AWS::Transfer::Certificate`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-transfer-certificate.html)
@@ -5267,7 +5278,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Translate</strong> — 2 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Translate.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Translate</strong> - 2 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Translate.html">halaman resmi service</a></summary>
 
 - [`AWS::Translate::ParallelData`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-translate-paralleldata.html)
 - [`AWS::Translate::Terminology`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-translate-terminology.html)
@@ -5275,14 +5286,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::UXC</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_UXC.html">halaman resmi service</a></summary>
+<summary><strong>AWS::UXC</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_UXC.html">halaman resmi service</a></summary>
 
 - [`AWS::UXC::AccountCustomization`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-uxc-accountcustomization.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::VerifiedPermissions</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_VerifiedPermissions.html">halaman resmi service</a></summary>
+<summary><strong>AWS::VerifiedPermissions</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_VerifiedPermissions.html">halaman resmi service</a></summary>
 
 - [`AWS::VerifiedPermissions::IdentitySource`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-verifiedpermissions-identitysource.html)
 - [`AWS::VerifiedPermissions::Policy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-verifiedpermissions-policy.html)
@@ -5293,14 +5304,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::VoiceID</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_VoiceID.html">halaman resmi service</a></summary>
+<summary><strong>AWS::VoiceID</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_VoiceID.html">halaman resmi service</a></summary>
 
 - [`AWS::VoiceID::Domain`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-voiceid-domain.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::VpcLattice</strong> — 14 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_VpcLattice.html">halaman resmi service</a></summary>
+<summary><strong>AWS::VpcLattice</strong> - 14 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_VpcLattice.html">halaman resmi service</a></summary>
 
 - [`AWS::VpcLattice::AccessLogSubscription`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-vpclattice-accesslogsubscription.html)
 - [`AWS::VpcLattice::AuthPolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-vpclattice-authpolicy.html)
@@ -5320,7 +5331,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::WAF</strong> — 7 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WAF.html">halaman resmi service</a></summary>
+<summary><strong>AWS::WAF</strong> - 7 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WAF.html">halaman resmi service</a></summary>
 
 - [`AWS::WAF::ByteMatchSet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-waf-bytematchset.html)
 - [`AWS::WAF::IPSet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-waf-ipset.html)
@@ -5333,7 +5344,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::WAFRegional</strong> — 11 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WAFRegional.html">halaman resmi service</a></summary>
+<summary><strong>AWS::WAFRegional</strong> - 11 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WAFRegional.html">halaman resmi service</a></summary>
 
 - [`AWS::WAFRegional::ByteMatchSet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-wafregional-bytematchset.html)
 - [`AWS::WAFRegional::GeoMatchSet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-wafregional-geomatchset.html)
@@ -5350,7 +5361,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::WAFv2</strong> — 6 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WAFv2.html">halaman resmi service</a></summary>
+<summary><strong>AWS::WAFv2</strong> - 6 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WAFv2.html">halaman resmi service</a></summary>
 
 - [`AWS::WAFv2::IPSet`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-wafv2-ipset.html)
 - [`AWS::WAFv2::LoggingConfiguration`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-wafv2-loggingconfiguration.html)
@@ -5362,7 +5373,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::WellArchitected</strong> — 9 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WellArchitected.html">halaman resmi service</a></summary>
+<summary><strong>AWS::WellArchitected</strong> - 9 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WellArchitected.html">halaman resmi service</a></summary>
 
 - [`AWS::WellArchitected::AgentContext`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-wellarchitected-agentcontext.html)
 - [`AWS::WellArchitected::AgentGoal`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-wellarchitected-agentgoal.html)
@@ -5377,14 +5388,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::Wickr</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Wickr.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Wickr</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Wickr.html">halaman resmi service</a></summary>
 
 - [`AWS::Wickr::Network`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-wickr-network.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::Wisdom</strong> — 14 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Wisdom.html">halaman resmi service</a></summary>
+<summary><strong>AWS::Wisdom</strong> - 14 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_Wisdom.html">halaman resmi service</a></summary>
 
 - [`AWS::Wisdom::AIAgent`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-wisdom-aiagent.html)
 - [`AWS::Wisdom::AIAgentVersion`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-wisdom-aiagentversion.html)
@@ -5404,7 +5415,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::WorkSpaces</strong> — 5 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WorkSpaces.html">halaman resmi service</a></summary>
+<summary><strong>AWS::WorkSpaces</strong> - 5 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WorkSpaces.html">halaman resmi service</a></summary>
 
 - [`AWS::WorkSpaces::ConnectionAlias`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-workspaces-connectionalias.html)
 - [`AWS::WorkSpaces::Directory`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-workspaces-directory.html)
@@ -5415,7 +5426,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::WorkspacesInstances</strong> — 3 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WorkspacesInstances.html">halaman resmi service</a></summary>
+<summary><strong>AWS::WorkspacesInstances</strong> - 3 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WorkspacesInstances.html">halaman resmi service</a></summary>
 
 - [`AWS::WorkspacesInstances::Volume`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-workspacesinstances-volume.html)
 - [`AWS::WorkspacesInstances::VolumeAssociation`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-workspacesinstances-volumeassociation.html)
@@ -5424,14 +5435,14 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::WorkSpacesThinClient</strong> — 1 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WorkSpacesThinClient.html">halaman resmi service</a></summary>
+<summary><strong>AWS::WorkSpacesThinClient</strong> - 1 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WorkSpacesThinClient.html">halaman resmi service</a></summary>
 
 - [`AWS::WorkSpacesThinClient::Environment`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-workspacesthinclient-environment.html)
 
 </details>
 
 <details>
-<summary><strong>AWS::WorkSpacesWeb</strong> — 10 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WorkSpacesWeb.html">halaman resmi service</a></summary>
+<summary><strong>AWS::WorkSpacesWeb</strong> - 10 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_WorkSpacesWeb.html">halaman resmi service</a></summary>
 
 - [`AWS::WorkSpacesWeb::BrowserSettings`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-workspacesweb-browsersettings.html)
 - [`AWS::WorkSpacesWeb::DataProtectionSettings`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-workspacesweb-dataprotectionsettings.html)
@@ -5447,7 +5458,7 @@ Klik nama service untuk membuka daftarnya; setiap resource type tertaut ke halam
 </details>
 
 <details>
-<summary><strong>AWS::XRay</strong> — 4 resource type — <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_XRay.html">halaman resmi service</a></summary>
+<summary><strong>AWS::XRay</strong> - 4 resource type - <a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/AWS_XRay.html">halaman resmi service</a></summary>
 
 - [`AWS::XRay::Group`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-xray-group.html)
 - [`AWS::XRay::ResourcePolicy`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-xray-resourcepolicy.html)

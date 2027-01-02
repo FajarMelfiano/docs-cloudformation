@@ -1,42 +1,31 @@
-# DESIGN — Dokumentasi CloudFormation Layout B Konsol Gelap
+# DESIGN - Dokumentasi CloudFormation Layout B Konsol Gelap (Evolusi v3-atlas)
 
 ## Arah terpilih
-Layout B Konsol Gelap Fokus Kode, dipilih Fajar 31 Des 2026 dari tiga arah brainstorming (A Meja Referensi, B Konsol Gelap, C Buku Panduan Lapang). Preview: https://fajarmelfiano.github.io/docs-cloudformation-layout-preview/
+Evolusi Layout B Konsol Gelap Fokus Kode (**v3-atlas**, hasil brainstorming 2 Jan 2027 di `BRAINSTORMING-IMPROVISASI.md`): mempertahankan identitas Konsol Gelap dan panel template kanan blok warna pilihan Melfin, sambil memperbaiki tuntas UX HP, hierarki visual, pencarian lintas properti/istilah, dan kejujuran data.
 
 ## Token
-- Latar `#0b111c`, panel `#0f1726`, panel naik `#1b2740`, aksen oranye `#f59e0b`, teks `#dbe4f0`, redup `#8fa1ba`.
-- Header tipis sticky gelap tanpa stroke; tombol tanpa stroke/border, dibedakan warna solid dan kontras.
-- Tanpa card-in-card; panel transparan di atas latar, hasil pencarian blok solid `#111c2f`.
+- Latar utama `#090e17`, permukaan konten `#0f1623`, permukaan interaktif `#162033`, elevasi/hover `#1f2e47`, panel kode `#060a12` / `#040810`.
+- Aksen tunggal utama amber `#f59e0b` (hover `#fbbf24`, teks di atas aksen `#0b111c`, kontras 8.80:1).
+- Teks utama `#e5ecf4` (16.23:1), teks sekunder `#9db0c9` (8.18:1), label redup `#7a8fa8` (4.91-5.45:1) - seluruh pasangan lolos WCAG AA >=4.5:1.
+- Header, tab bar, dan semua tombol **tanpa stroke/border** (`border: 0`), dibedakan lewat warna solid, spasi, dan kontras; fokus keyboard memakai `:focus-visible`.
+- Tanpa card-in-card, tanpa neon, tanpa glassmorphism berlapis, tanpa all-pill (`8px` tombol/tab/input, `10-12px` blok/panel, `5px` badge status).
 
-## Struktur halaman
-1. Header: brand AWS, judul, subjudul jumlah service/resource + marker versi, nav empat tab pill.
-2. Detail resource (bila terbuka) di bawah header.
-3. Panel tab aktif: Cari Service, Cari Resource, Panduan, Contoh Template.
-4. Artikel panduan lengkap.
-5. Footer sumber resmi, tombol Ke atas, popover istilah.
+## Struktur halaman & UX HP penentu
+1. **Header brand (`.site-head`, ikut scroll / tidak sticky):** brand AWS, judul, subjudul `323 service / 2.002 resource resmi` + marker `v3-atlas`, dan tombol `Cari cepat (Ctrl K)`. Karena ikut scroll, layar HP tidak lagi termakan 238px header.
+2. **Tab bar (`.tab-bar`, sticky tipis di desktop & HP portrait):** empat tautan `<a class="tab-btn" href="?tab=...&v=20270102v3" role="tab">`. Di HP grid 2x2 tinggi ~114px, target sentuh >=44px dengan jarak 8px, `user-select: none`, `touch-action: manipulation`, dan `position: static` otomatis pada layar pendek/landscape (`max-height: 540px`).
+3. **Ruang kerja per tab (saat JS aktif):**
+   - `Cari Service (323)`: pencarian fleksibel (`EC2`, `vpc`, `EC2::vpc`), chip populer, huruf A-Z, pagination ringan, dan laci pratinjau resource inline.
+   - `Cari Resource (2.002)`: 3 mode terpadu (**Resource 2.002**, **Properti 7.821** lazy-load `assets/search-props.json`, **Istilah 34** glosarium).
+   - `Panduan (26)`: daftar isi bab + artikel panduan lengkap (`#isi`).
+   - `Contoh (6)`: pemilih + viewer YAML syntax-highlighted, salin YAML & perintah CLI, dengan banner jujur belum dideploy ke akun AWS sungguhan.
+4. **Command Palette (`Ctrl+K` / `/`):** pencarian cepat lintas Resource, Service, Properti, Istilah, dan Bab Panduan dengan navigasi keyboard `↑` `↓` `Enter` `Esc`.
+5. **Fallback No-JS:** saat JavaScript nonaktif, kontrol JS disembunyikan dan seluruh 26 bab panduan + inventaris 323 service langsung terbaca penuh disertai banner `<noscript>`.
 
-## Tab utama
-- Empat tab adalah tautan `<a class=tab-btn href=?tab=...&v=...>` agar tetap bekerja bila JS utama gagal; JS mencegah reload dan mengganti panel langsung.
-- Tab aktif oranye solid teks gelap; tidak aktif biru gelap teks terang; `user-select:none` agar tidak ada seleksi teks biru seperti screenshot Fajar.
-- Klik tab menutup detail, membersihkan hash resource, scroll ke atas, fokus keyboard terlihat.
-- HP: tab grid 2x2, semua terlihat tanpa geser.
+## Detail resource & panel template blok warna
+- Breadcrumb (`← Kembali`, jalur service/resource, tombol kecil `Sumber resmi AWS`), deskripsi resmi AWS dengan rendering markdown inline bersih, dan strip ringkasan fakta skema Bahasa Indonesia (jumlah wajib/bersyarat/opsional/read-only, create-only, write-only, Ref, simpulan GetAtt).
+- Saring properti di dalam halaman detail (input teks + tombol filter status).
+- Kanan desktop sticky: `On this page` dan panel `Template lengkap` blok warna status (WAJIB oranye, OPSIONAL biru-abu, BERSYARAT kuning, read-only abu, garis kedua create-only ungu & write-only merah muda) + toggle `Wajib saja`, tombol `Salin` (feedback `"Tersalin"` bekerja di HP & desktop), dan `Perbesar` fullscreen (`Esc` menutup).
+- Di HP: `On this page` horizontal inline (bukan double-sticky), tabel properti berubah jadi baris tumpuk berlabel, panel template di bawah dengan target sentuh >=44px.
 
-## Detail resource
-- Kiri: judul type, deskripsi, badge, Syntax, Properties, Return values, Examples, See also.
-- Kanan desktop sticky: On this page (Syntax, Properties, Return values, Examples, See also) dan panel Template lengkap selalu terlihat.
-- HP: On this page sticky horizontal, isi, lalu panel template.
-- Properties: kolom Wajib atau Opsional; label WAJIB oranye/merah, OPSIONAL hijau/biru, BERSYARAT kuning-cokelat, read-only abu, create-only cyan, write-only ungu; semua label bisa hover/tap penjelasan.
-
-## Panel template blok warna
-- WAJIB pita oranye, OPSIONAL biru-abu, WAJIB BERSYARAT kuning, read-only abu; garis kedua ungu create-only, merah muda write-only; baris bersarang mewarisi warna induk.
-- Legenda warna di atas kode, hover/tap penjelasan.
-- Syntax highlighting YAML: key biru muda, string hijau, angka ungu, boolean merah muda, komentar abu italic, label status berwarna tegas.
-- Nomor baris sticky, font mono 13.5px line-height 1.75, panel lebar 520px desktop.
-- Tombol Salin dan Perbesar kecil di header panel; status Tersalin kecil; Perbesar overlay selebar layar, Esc menutup.
-
-## Tooltip istilah
-- Hover desktop, tap HP bottom-sheet, klik mengunci, Esc/×/klik luar menutup, fokus keyboard membuka.
-- Popover terang di atas tema gelap agar kontras; judul, penjelasan Bahasa Indonesia, contoh.
-
-## Kemungkinan terburuk yang wajib dicek
-Viewport HP pendek dan tinggi, desktop kecil dan besar, landscape, font scaling 125–150%, kata type terpanjang, tabel properti sempit, panel template baris panjang, cache lama sesudah deploy, reduced-motion, koneksi lambat memuat JSON service.
+## Tooltip glosarium
+- 34 istilah CloudFormation inti Bahasa Indonesia + contoh. Hover desktop, bottom-sheet tap HP dengan tombol tutup 44x44px dan `overscroll-behavior: contain`, `Esc` menutup.
